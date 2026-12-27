@@ -42,6 +42,8 @@ const CLOSE_AFTER_MS = 12_000
 const FOCUS_LOOK_MS = 10_000
 /** The panel waits this long for the word at most. */
 const READ_MS = 700
+/** A second click soon after the panel opened was meant to open it, not to close it. */
+const KEEP_OPEN_MS = 1_500
 /** A word nobody answers goes away again. */
 const QUESTION_MS = 90_000
 
@@ -136,6 +138,8 @@ export function PetWindow() {
   const [layout, setLayout] = useState({ open: false, left: true, above: true })
   const [live, setLive] = useState(RESTING)
   const [happy, setHappy] = useState(false)
+  /** Clicked, but the panel is not there yet. */
+  const [called, setCalled] = useState(false)
   const [text, setText] = useState('')
   const [pointed, setPointed] = useState<Pointed | null>(null)
   /** The text taken from another program; instead of the conversation. */
@@ -153,6 +157,7 @@ export function PetWindow() {
   const input = useRef<HTMLInputElement>(null)
   const answers = useRef<HTMLDivElement>(null)
   const latest = useRef({ open: false, talking: false })
+  const openedAt = useRef(0)
 
   const talking = live.state !== 'IDLE' && live.state !== 'ERROR'
   latest.current = { open: layout.open, talking }
@@ -281,6 +286,7 @@ export function PetWindow() {
   }, [close, control?.state])
 
   useEffect(() => {
+    if (layout.open) openedAt.current = performance.now()
     if (layout.open && document.hasFocus()) input.current?.focus()
     if (!layout.open) {
       setPointed(null)
@@ -337,8 +343,12 @@ export function PetWindow() {
     if (times === 2) {
       open(true)
       void talk(false)
-    } else if (layout.open) close()
-    else void lookAndOpen(false)
+    } else if (layout.open) {
+      if (performance.now() - openedAt.current > KEEP_OPEN_MS) close()
+    } else if (!called) {
+      setCalled(true)
+      void lookAndOpen(false).finally(() => setCalled(false))
+    }
   })
   const drop = (event: DragEvent) => {
     event.preventDefault()
@@ -545,7 +555,7 @@ export function PetWindow() {
       )}
       <button
         type="button"
-        className="pet-figure"
+        className={`pet-figure ${called ? 'is-called' : ''}`}
         aria-label={`Hoolo: ${status}`}
         aria-expanded={layout.open}
         title={layout.open ? undefined : t('pet.tip')}

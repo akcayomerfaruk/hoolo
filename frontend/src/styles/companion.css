@@ -234,6 +234,11 @@
     transform: scale(1.04);
   }
 }
+@keyframes figure-press {
+  40% {
+    transform: scale(0.88);
+  }
+}
 @keyframes figure-sway {
   25% {
     transform: rotate(-5deg);
@@ -297,6 +302,13 @@ html.is-pet body {
 }
 .pet-figure:active {
   cursor: grabbing;
+}
+/* The click was heard; the panel follows in a moment. */
+.pet-figure.is-called {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35)) brightness(1.15);
+}
+.pet-figure.is-called > .figure {
+  animation: figure-press 0.35s ease-in-out 2;
 }
 .pet.opens-left .pet-figure {
   align-self: flex-end;

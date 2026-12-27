@@ -138,6 +138,26 @@ describe('the corner', () => {
     ).toBeInTheDocument()
   })
 
+  it('answers a click at once and is not closed by an impatient second one', async () => {
+    const figure = await openCorner()
+    const time = vi.spyOn(performance, 'now')
+    fireEvent.click(figure, { detail: 1 })
+    expect(figure).toHaveClass('is-called')
+    fireEvent.click(figure, { detail: 1 })
+    await waitFor(() => expect(figure).toHaveAttribute('aria-expanded', 'true'))
+    await waitFor(() => expect(figure).not.toHaveClass('is-called'))
+    expect(desktop.openPet).toHaveBeenCalledOnce()
+
+    const opened = performance.now()
+    time.mockReturnValue(opened + 1_000)
+    fireEvent.click(figure, { detail: 1 })
+    expect(desktop.openPet).toHaveBeenCalledOnce()
+    time.mockReturnValue(opened + 2_000)
+    fireEvent.click(figure, { detail: 1 })
+    expect(desktop.openPet).toHaveBeenLastCalledWith({ open: false })
+    time.mockRestore()
+  })
+
   it('reads the word under the mouse for the shortcut and talks when it is pressed again', async () => {
     await openCorner()
     act(() => settingsStore.set({ providers: withGemini }))
