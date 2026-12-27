@@ -1,0 +1,221 @@
+/* Colours only. Every theme defines the same names. */
+:root {
+  font-family: Inter, 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  color: #eaf0f3;
+  color-scheme: dark;
+  background: #0c1420;
+  --bg: #0c1420;
+  --bg-elevated: #111c2a;
+  --surface: rgba(19, 31, 45, 0.9);
+  --surface-strong: #172536;
+  --surface-soft: rgba(255, 255, 255, 0.035);
+  --surface-hover: rgba(255, 255, 255, 0.065);
+  --stroke: rgba(189, 213, 220, 0.13);
+  --stroke-strong: rgba(189, 213, 220, 0.23);
+  --muted: #91a2ad;
+  --text: #edf3f4;
+  --text-soft: #cbd7dc;
+  --accent: #36ada3;
+  --accent-strong: #278f8a;
+  --accent-soft: rgba(54, 173, 163, 0.14);
+  --accent-border: rgba(54, 173, 163, 0.34);
+  --secondary: #78b9b5;
+  --secondary-soft: rgba(120, 185, 181, 0.13);
+  --danger: #e57979;
+  --danger-soft: rgba(229, 121, 121, 0.1);
+  --success: #72b89e;
+  --warning: #d4a85e;
+  --shadow: rgba(2, 7, 14, 0.28);
+  --titlebar: rgba(9, 17, 27, 0.94);
+  --input: rgba(7, 14, 23, 0.72);
+  --body-background:
+    radial-gradient(circle at 8% 0%, rgba(54, 173, 163, 0.12), transparent 31%),
+    radial-gradient(circle at 92% 100%, rgba(47, 87, 138, 0.16), transparent 36%),
+    linear-gradient(145deg, #0d1724, #09111c 62%, #0c1722);
+  --panel-background: linear-gradient(145deg, rgba(21, 34, 49, 0.96), rgba(14, 25, 38, 0.94));
+  --button-text: #f7fbfb;
+  --orb-center: #36ada3;
+  --orb-ring: rgba(120, 185, 181, 0.34);
+  --orb-ring-secondary: rgba(47, 87, 138, 0.42);
+  --accent-fill: var(--accent);
+  --on-accent: #08131a;
+}
+
+:root[data-theme='tide'] {
+  --bg: #100b25;
+  --bg-elevated: #181331;
+  --surface: rgba(26, 22, 50, 0.92);
+  --surface-strong: #211a43;
+  --surface-soft: rgba(255, 255, 255, 0.035);
+  --surface-hover: rgba(255, 255, 255, 0.065);
+  --stroke: rgba(120, 185, 181, 0.15);
+  --stroke-strong: rgba(120, 185, 181, 0.27);
+  --muted: #a39eb5;
+  --text: #f1eef7;
+  --text-soft: #d4cfdf;
+  --accent: #0f828c;
+  --accent-strong: #0b6e79;
+  --accent-soft: rgba(15, 130, 140, 0.16);
+  --accent-border: rgba(15, 130, 140, 0.38);
+  --secondary: #78b9b5;
+  --secondary-soft: rgba(120, 185, 181, 0.13);
+  --titlebar: rgba(14, 9, 32, 0.95);
+  --input: rgba(12, 8, 27, 0.75);
+  --body-background:
+    radial-gradient(circle at 12% 4%, rgba(15, 130, 140, 0.13), transparent 33%),
+    radial-gradient(circle at 88% 92%, rgba(50, 10, 107, 0.23), transparent 38%),
+    linear-gradient(145deg, #16102f, #0d0a1d 62%, #101c30);
+  --panel-background: linear-gradient(145deg, rgba(29, 24, 55, 0.97), rgba(18, 16, 38, 0.95));
+  --orb-center: #78b9b5;
+  --orb-ring: rgba(15, 130, 140, 0.42);
+  --orb-ring-secondary: rgba(50, 10, 107, 0.48);
+  --accent-fill: var(--accent-strong);
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='lavender'] {
+  --bg: #3b3f5f;
+  --bg-elevated: #45486a;
+  --surface: rgba(66, 69, 104, 0.92);
+  --surface-strong: #4c5073;
+  --surface-soft: rgba(226, 228, 255, 0.075);
+  --surface-hover: rgba(226, 228, 255, 0.13);
+  --stroke: rgba(226, 228, 255, 0.17);
+  --stroke-strong: rgba(226, 228, 255, 0.29);
+  --muted: #c1c3dc;
+  --text: #f7f6ff;
+  --text-soft: #e2e2f2;
+  --accent: #b5baff;
+  --accent-strong: #8f95e8;
+  --accent-soft: rgba(181, 186, 255, 0.15);
+  --accent-border: rgba(181, 186, 255, 0.4);
+  --secondary: #aee2ff;
+  --secondary-soft: rgba(174, 226, 255, 0.13);
+  --danger: #ffb8ca;
+  --success: #b8e9c4;
+  --warning: #f0cf8c;
+  --shadow: rgba(26, 29, 58, 0.24);
+  --titlebar: rgba(40, 43, 68, 0.95);
+  --input: rgba(26, 28, 48, 0.7);
+  --body-background:
+    radial-gradient(circle at 8% 2%, rgba(127, 130, 178, 0.32), transparent 34%),
+    radial-gradient(circle at 92% 96%, rgba(122, 158, 178, 0.2), transparent 39%),
+    linear-gradient(145deg, #323654, #424568 58%, #343e58);
+  --panel-background: linear-gradient(145deg, rgba(71, 74, 111, 0.96), rgba(53, 59, 86, 0.94));
+  --button-text: #f8f9ff;
+  --orb-center: #b5baff;
+  --orb-ring: rgba(174, 226, 255, 0.4);
+  --orb-ring-secondary: rgba(217, 249, 223, 0.27);
+  --accent-fill: var(--accent);
+  --on-accent: #14162b;
+}
+
+:root[data-theme='forest'] {
+  --bg: #2b4834;
+  --bg-elevated: #33533c;
+  --surface: rgba(49, 81, 58, 0.92);
+  --surface-strong: #3b5943;
+  --surface-soft: rgba(224, 244, 225, 0.075);
+  --surface-hover: rgba(224, 244, 225, 0.13);
+  --stroke: rgba(224, 244, 225, 0.17);
+  --stroke-strong: rgba(224, 244, 225, 0.29);
+  --muted: #c0d5c2;
+  --text: #f4faf4;
+  --text-soft: #dce9dd;
+  --accent: #9bc59f;
+  --accent-strong: #78aa80;
+  --accent-soft: rgba(155, 197, 159, 0.15);
+  --accent-border: rgba(155, 197, 159, 0.4);
+  --secondary: #b9d8b9;
+  --secondary-soft: rgba(185, 216, 185, 0.13);
+  --danger: #ffb9b9;
+  --success: #b6e7bc;
+  --warning: #efd08f;
+  --shadow: rgba(15, 42, 25, 0.25);
+  --titlebar: rgba(27, 49, 35, 0.95);
+  --input: rgba(22, 43, 29, 0.7);
+  --body-background:
+    radial-gradient(circle at 8% 3%, rgba(108, 138, 111, 0.29), transparent 34%),
+    radial-gradient(circle at 94% 96%, rgba(76, 115, 83, 0.22), transparent 39%),
+    linear-gradient(145deg, #223c2c, #304e39 58%, #244232);
+  --panel-background: linear-gradient(145deg, rgba(53, 85, 62, 0.96), rgba(40, 69, 50, 0.94));
+  --button-text: #f6fbf7;
+  --orb-center: #9bc59f;
+  --orb-ring: rgba(185, 216, 185, 0.38);
+  --orb-ring-secondary: rgba(79, 139, 102, 0.32);
+  --accent-fill: var(--accent);
+  --on-accent: #0c1c12;
+}
+
+:root[data-theme='aqua'] {
+  --bg: #0a383f;
+  --bg-elevated: #0f454b;
+  --surface: rgba(15, 67, 72, 0.94);
+  --surface-strong: #135056;
+  --surface-soft: rgba(219, 245, 243, 0.055);
+  --surface-hover: rgba(219, 245, 243, 0.1);
+  --stroke: rgba(204, 232, 230, 0.14);
+  --stroke-strong: rgba(204, 232, 230, 0.24);
+  --muted: #a9c7c6;
+  --text: #effafa;
+  --text-soft: #d1e5e4;
+  --accent: #6fc2bd;
+  --accent-strong: #479f9e;
+  --accent-soft: rgba(111, 194, 189, 0.13);
+  --accent-border: rgba(111, 194, 189, 0.34);
+  --secondary: #93ccc7;
+  --secondary-soft: rgba(147, 204, 199, 0.11);
+  --danger: #f3b6c0;
+  --success: #9fd6bd;
+  --warning: #dbbc82;
+  --shadow: rgba(2, 25, 29, 0.34);
+  --titlebar: rgba(6, 43, 50, 0.97);
+  --input: rgba(6, 40, 45, 0.82);
+  --body-background:
+    radial-gradient(circle at 9% 2%, rgba(102, 178, 174, 0.12), transparent 32%),
+    radial-gradient(circle at 92% 96%, rgba(31, 97, 102, 0.18), transparent 38%),
+    linear-gradient(145deg, #082b33, #0d3f47 58%, #093138);
+  --panel-background: linear-gradient(145deg, rgba(17, 72, 76, 0.97), rgba(9, 51, 58, 0.96));
+  --button-text: #f2fbfb;
+  --orb-center: #6fc2bd;
+  --orb-ring: rgba(147, 204, 199, 0.28);
+  --orb-ring-secondary: rgba(40, 126, 129, 0.26);
+  --accent-fill: var(--accent);
+  --on-accent: #04191c;
+}
+
+:root[data-theme='crimson'] {
+  --bg: #610120;
+  --bg-elevated: #710629;
+  --surface: rgba(114, 6, 42, 0.92);
+  --surface-strong: #800a31;
+  --surface-soft: rgba(255, 230, 238, 0.075);
+  --surface-hover: rgba(255, 230, 238, 0.13);
+  --stroke: rgba(255, 220, 231, 0.18);
+  --stroke-strong: rgba(255, 226, 235, 0.31);
+  --muted: #e1b3c1;
+  --text: #fff5f8;
+  --text-soft: #f2d9e0;
+  --accent: #ff7ca5;
+  --accent-strong: #dc1858;
+  --accent-soft: rgba(220, 24, 88, 0.18);
+  --accent-border: rgba(255, 124, 165, 0.42);
+  --secondary: #ff9db0;
+  --secondary-soft: rgba(246, 122, 142, 0.16);
+  --danger: #ffb0ba;
+  --success: #f3c2aa;
+  --warning: #ffd17f;
+  --shadow: rgba(55, 0, 18, 0.28);
+  --titlebar: rgba(66, 0, 20, 0.96);
+  --input: rgba(60, 0, 19, 0.72);
+  --body-background:
+    radial-gradient(circle at 9% 2%, rgba(176, 19, 70, 0.34), transparent 34%),
+    radial-gradient(circle at 91% 96%, rgba(197, 98, 114, 0.16), transparent 40%),
+    linear-gradient(145deg, #510019, #750727 58%, #590620);
+  --panel-background: linear-gradient(145deg, rgba(122, 8, 46, 0.96), rgba(90, 1, 30, 0.94));
+  --orb-center: #ff7ca5;
+  --orb-ring: rgba(246, 122, 142, 0.4);
+  --orb-ring-secondary: rgba(220, 24, 88, 0.42);
+  --accent-fill: var(--accent-strong);
+  --on-accent: #ffffff;
+}

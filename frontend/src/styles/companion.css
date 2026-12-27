@@ -1,0 +1,650 @@
+/* ── The figure ── */
+
+.figure {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.figure svg,
+.figure img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.figure img {
+  object-fit: contain;
+}
+.figure-body {
+  fill: var(--accent);
+}
+.figure-dark {
+  fill: var(--accent-strong);
+  stroke: var(--accent-strong);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.figure-light {
+  fill: #f4f8f8;
+}
+.figure-eyes {
+  fill: #14222d;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.figure-beak {
+  fill: var(--warning);
+}
+.figure-nose {
+  fill: #14222d;
+}
+.figure-lines,
+.figure-mouth,
+.figure-antenna {
+  fill: none;
+  stroke: #14222d;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.figure-antenna {
+  stroke: var(--accent-strong);
+  stroke-width: 4;
+}
+.figure-line {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 2;
+}
+.figure-letter {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Short movements now and then (useGesture.ts); only what lasts a moment moves without a pause. */
+.figure-blink .figure-eyes,
+.figure-stretch .figure-eyes {
+  animation: figure-blink 0.22s ease-in-out;
+}
+.figure-blink > img {
+  animation: figure-stretch 0.5s ease-in-out;
+}
+.figure-stretch {
+  animation: figure-stretch 0.8s ease-in-out;
+}
+.figure-nod {
+  animation: figure-nod 0.7s ease-in-out;
+}
+.figure-thinking > * {
+  animation: figure-sway 1.6s ease-in-out infinite;
+}
+.figure-speaking > * {
+  animation: figure-talk 0.5s ease-in-out infinite;
+}
+.figure-asking > * {
+  animation: figure-hop 0.7s ease-in-out infinite;
+}
+.figure-happy > * {
+  animation: figure-hop 0.7s ease-in-out 2;
+}
+.figure-sad > * {
+  filter: saturate(0.3);
+}
+.figure-listening .figure-eyes,
+.figure-asking .figure-eyes {
+  transform: scale(1.18);
+}
+.figure-happy .figure-eyes {
+  animation: none;
+  transform: scaleY(0.3);
+}
+
+/* A newly chosen character takes the place of the old one and greets in its own way. */
+.figure svg {
+  overflow: visible;
+}
+.figure > .figure-leaving {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: figure-leave 0.26s ease-in;
+}
+.figure-arriving > :first-child {
+  transform-origin: 50% 82%;
+  animation:
+    figure-arrive 0.5s cubic-bezier(0.3, 1.45, 0.5, 1) backwards,
+    figure-greet 1s ease-in-out 0.5s;
+}
+.figure-arriving.figure-is-cat > :first-child {
+  animation-name: figure-arrive, figure-tilt;
+}
+.figure-arriving.figure-is-owl > :first-child {
+  animation-name: figure-arrive, figure-look;
+}
+.figure-arriving.figure-is-logo > :first-child {
+  transform-origin: center;
+  animation-name: figure-arrive, figure-beat;
+}
+.figure-arriving > :first-child .figure-eyes {
+  animation: figure-blink 0.24s ease-in-out 0.7s 2;
+}
+.figure-arriving > :first-child .figure-ears {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: figure-twitch 0.3s ease-in-out 0.55s 3;
+}
+.figure-arriving > :first-child .figure-feeler {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: figure-wag 0.34s ease-in-out 0.5s 3;
+}
+.figure-arriving > :first-child .figure-line {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: figure-ring 1s ease-in-out 0.5s;
+}
+
+@keyframes figure-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+@keyframes figure-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes figure-greet {
+  20%,
+  60% {
+    transform: translateY(-9%);
+  }
+  40%,
+  80% {
+    transform: none;
+  }
+}
+@keyframes figure-tilt {
+  25%,
+  40% {
+    transform: rotate(-11deg);
+  }
+  65%,
+  80% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes figure-look {
+  20%,
+  42% {
+    transform: rotate(-19deg);
+  }
+  62%,
+  84% {
+    transform: rotate(19deg);
+  }
+}
+@keyframes figure-beat {
+  25%,
+  70% {
+    transform: scale(1.09);
+  }
+  48% {
+    transform: scale(0.98);
+  }
+}
+@keyframes figure-twitch {
+  50% {
+    transform: scaleY(1.16) skewX(3deg);
+  }
+}
+@keyframes figure-wag {
+  25% {
+    transform: rotate(-22deg);
+  }
+  75% {
+    transform: rotate(22deg);
+  }
+}
+@keyframes figure-ring {
+  50% {
+    transform: scale(1.2);
+    opacity: 0.5;
+  }
+}
+
+@keyframes figure-stretch {
+  40% {
+    transform: translateY(-5%) scale(1.02, 1.03);
+  }
+}
+@keyframes figure-nod {
+  50% {
+    transform: scale(1.04);
+  }
+}
+@keyframes figure-sway {
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes figure-talk {
+  50% {
+    transform: scale(1.03, 0.97);
+  }
+}
+@keyframes figure-hop {
+  40% {
+    transform: translateY(-8%);
+  }
+}
+@keyframes figure-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* ── The window in the corner ── */
+
+html.is-pet,
+html.is-pet body {
+  background: none;
+}
+
+.pet {
+  --figure: 84px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+.pet-small {
+  --figure: 64px;
+}
+.pet-large {
+  --figure: 112px;
+}
+.pet.opens-below {
+  flex-direction: column-reverse;
+}
+.pet-figure {
+  position: relative;
+  flex: none;
+  width: var(--figure);
+  height: var(--figure);
+  margin: 10px;
+  padding: 0;
+  border-radius: 50%;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35));
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.pet-figure:active {
+  cursor: grabbing;
+}
+.pet.opens-left .pet-figure {
+  align-self: flex-end;
+}
+.pet-mark {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 50%;
+  color: var(--text);
+  background: var(--bg-elevated);
+}
+.pet-mark.is-looking {
+  color: #fff;
+  background: var(--danger);
+}
+.pet-focus {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 12px;
+  color: var(--on-accent);
+  background: var(--accent-fill);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.pet-focus.is-break {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+.pet-question {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 18px 18px;
+}
+.pet-question .question > strong {
+  font-size: 21px;
+}
+.pet-question .question-meaning {
+  padding: 10px 12px;
+  font-size: 14.5px;
+}
+
+.pet-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 6px;
+  overflow: hidden;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 20px;
+  background: var(--bg-elevated);
+  animation: rise 0.18s ease-out;
+}
+.pet-panel > header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 9px 7px 18px;
+}
+.pet-panel > header p {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 560;
+}
+.pet-looking,
+.live-looking {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--danger);
+  font-size: 13px;
+}
+.live-looking {
+  padding: 7px 14px;
+  border-radius: 99px;
+  background: var(--danger-soft);
+}
+.pet-looking {
+  padding: 7px 18px;
+  background: var(--danger-soft);
+}
+.pet-answers {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 18px 12px;
+}
+.pet-message {
+  overflow-wrap: anywhere;
+}
+.pet-message + .pet-message {
+  margin-top: 12px;
+}
+.pet-message-user {
+  width: fit-content;
+  max-width: 88%;
+  margin-left: auto;
+  padding: 7px 14px;
+  border-radius: 16px 16px 5px;
+  background: var(--accent-soft);
+  white-space: pre-wrap;
+}
+.pet-message-error {
+  color: var(--danger);
+}
+.pet-approval {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.pet-approval p {
+  max-height: 130px;
+  overflow-y: auto;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pet-chips,
+.pet-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+.pet-chips li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-left: 13px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+.pet-chips span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pet-chips .icon-button {
+  width: 30px;
+  height: 30px;
+}
+.pet-suggestions .button {
+  min-height: 32px;
+  padding: 0 13px;
+  border-radius: 99px;
+  font-size: 13px;
+}
+.pet-write {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 10px 10px;
+  padding: 4px 4px 4px 15px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 16px;
+  background: var(--input);
+}
+.pet-write:focus-within {
+  border-color: var(--accent);
+}
+.pet-write input,
+.pet-dictating {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+.pet-write input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.pet-end {
+  color: var(--danger);
+}
+
+.pet-note {
+  flex: 1;
+  padding: 6px 18px 16px;
+}
+
+.writing {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 4px 14px 12px;
+}
+.writing blockquote {
+  display: -webkit-box;
+  flex: none;
+  margin: 0;
+  overflow: hidden;
+  padding: 9px 13px;
+  border-radius: 12px;
+  color: var(--text-soft);
+  background: var(--surface-soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.writing-tasks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.writing-tasks .button {
+  min-height: 34px;
+  font-size: 13px;
+}
+.writing-tasks .button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.writing textarea {
+  flex: 1;
+  min-height: 60px;
+  font-size: 13.5px;
+  resize: none;
+}
+.writing .button-row {
+  justify-content: flex-end;
+}
+
+/* Messages stay inside the panel; the figure alone has no room for them. */
+.pet ~ .toasts {
+  top: auto;
+  bottom: calc(var(--figure, 84px) + 84px);
+  width: calc(100vw - 28px);
+}
+.pet:not(.is-open) ~ .toasts {
+  display: none;
+}
+
+/* ── Settings ── */
+
+.figure-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+}
+.figure-grid + .row {
+  margin-top: 18px;
+  border-top: 1px solid var(--stroke);
+}
+.figure-grid button {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 8px 12px;
+  border: 1.5px solid var(--stroke);
+  border-radius: var(--radius-large);
+  background: var(--card);
+  font-size: 13.5px;
+  transition: border-color 0.15s;
+}
+.figure-grid button:hover {
+  border-color: var(--stroke-strong);
+}
+.figure-grid button[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 580;
+}
+.figure-grid .figure {
+  width: 66px;
+}
+.figure-grid button:not(:hover, [aria-checked='true']) .figure > * {
+  animation: none;
+}
+.figure-empty {
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--stroke-strong);
+  border-radius: 50%;
+  color: var(--muted);
+}
+.snap-test {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+.snap-test .figure {
+  flex: none;
+  width: 48px;
+}
+
+/* ── Teaching the call ── */
+
+.call-teaching {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+.call-teaching ol {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.call-teaching li {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--stroke-strong);
+  border-radius: 50%;
+  color: var(--muted);
+  font-weight: 620;
+}
+.call-teaching li.is-next {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.call-teaching li.is-done {
+  border-color: transparent;
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+.call-teaching p {
+  flex: 1;
+  min-width: 0;
+}
