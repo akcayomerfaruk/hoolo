@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Service tests
+    name: Backend tests
     runs-on: windows-latest
     timeout-minutes: 20
     defaults:
@@ -33,8 +33,8 @@ jobs:
       - run: python -m mypy .
       - run: python -m pytest -n auto
 
-  interface:
-    name: Interface tests and build
+  frontend:
+    name: Frontend tests and build
     runs-on: windows-latest
     timeout-minutes: 15
     defaults:
@@ -51,7 +51,7 @@ jobs:
       - run: npm run check
 
   desktop:
-    name: Real desktop app
+    name: Desktop app tests
     runs-on: windows-latest
     timeout-minutes: 25
     steps:

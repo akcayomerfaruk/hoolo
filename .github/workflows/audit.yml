@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   npm:
-    name: Interface packages
+    name: Frontend packages
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -33,7 +33,7 @@ jobs:
       - run: npm audit --audit-level=critical
 
   python:
-    name: Service packages
+    name: Backend packages
     # Windows'a özel paketler yalnızca burada kurulabilir.
     runs-on: windows-latest
     timeout-minutes: 10
