@@ -1,0 +1,134 @@
+{
+  "name": "hoolo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Hoolo, a personal AI assistant for Windows",
+  "license": "MIT",
+  "author": "Ömer Faruk Akçay",
+  "copyright": "Copyright © 2026 Ömer Faruk Akçay",
+  "homepage": "https://github.com/akcayomerfaruk/hoolo",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:electron": "node --test tests/*.test.mjs",
+    "screenshots": "npm run build && node scripts/screenshots.mjs",
+    "preview": "vite preview",
+    "electron:dev": "concurrently --kill-others --success first \"npm run dev\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "electron:production-local": "npm run build && cross-env HOOLO_RENDERER_MODE=production electron .",
+    "build:sidecar": "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ../scripts/build_backend.ps1",
+    "pack:dir": "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ../scripts/build_windows_package.ps1 -Target Dir",
+    "package:windows": "powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ../scripts/build_windows_package.ps1 -Target Installer",
+    "check": "npm run format:check && npm run lint && npm test && npm run build"
+  },
+  "dependencies": {
+    "@google/genai": "^2.16.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "concurrently": "^8.2.2",
+    "cross-env": "^7.0.3",
+    "electron": "^43.3.0",
+    "electron-builder": "^26.15.3",
+    "jsdom": "^30.0.1",
+    "oxlint": "^1.75.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.2",
+    "vite": "^8.2.0",
+    "vitest": "^4.1.10",
+    "wait-on": "^7.2.0"
+  },
+  "allowScripts": {
+    "electron@43.3.0": true
+  },
+  "build": {
+    "appId": "com.omerfaruk.hoolo",
+    "productName": "Hoolo",
+    "asar": true,
+    "directories": {
+      "output": "../release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../build/sidecar/hoolo-backend",
+        "to": "backend"
+      },
+      {
+        "from": "../backend/prompts",
+        "to": "backend/prompts"
+      },
+      {
+        "from": "../build/THIRD_PARTY_LICENSES.txt",
+        "to": "THIRD_PARTY_LICENSES.txt"
+      },
+      {
+        "from": "../scripts/desktop_automation.ps1",
+        "to": "scripts/desktop_automation.ps1"
+      },
+      {
+        "from": "../scripts/scheduled_task.ps1",
+        "to": "scripts/scheduled_task.ps1"
+      },
+      {
+        "from": "../scripts/run_scheduled_job.ps1",
+        "to": "scripts/run_scheduled_job.ps1"
+      }
+    ],
+    "win": {
+      "icon": "assets/hoolo.ico",
+      "legalTrademarks": "Hoolo",
+      "requestedExecutionLevel": "asInvoker",
+      "signExecutable": false,
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "Hoolo-Setup-${version}-${arch}.${ext}",
+      "include": "../packaging/installer.nsh",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Hoolo"
+    },
+    "portable": {
+      "artifactName": "Hoolo-Portable-${version}-${arch}.${ext}"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true
+    },
+    "electronLanguages": [
+      "tr",
+      "en-US"
+    ],
+    "compression": "normal"
+  }
+}
