@@ -349,9 +349,34 @@
 .disclosure[open] > summary .icon {
   rotate: 90deg;
 }
+.disclosure {
+  interpolate-size: allow-keywords;
+}
+.disclosure::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 0.2s ease-out,
+    opacity 0.2s,
+    content-visibility 0.2s allow-discrete;
+}
+/* Once it is open nothing is cut off, such as the ring around a focused button. */
+.disclosure[open]::details-content {
+  height: auto;
+  overflow: visible;
+  opacity: 1;
+  transition:
+    height 0.2s ease-out,
+    opacity 0.2s,
+    content-visibility 0.2s allow-discrete,
+    overflow 0.2s step-end allow-discrete;
+}
 .disclosure > div {
   padding-top: 14px;
-  animation: appear 0.2s;
+}
+.disclosure > div > .hint + .row {
+  margin-top: 12px;
 }
 .disclosure > div > :last-child {
   margin-bottom: 0;
@@ -398,6 +423,18 @@
 .guide .field {
   margin-bottom: 0;
 }
+/* A step whose button stands beside its text. */
+.guide > .guide-beside {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+}
+.guide-beside > :is(strong, p) {
+  grid-column: 1;
+}
+.guide-beside > .button {
+  grid-area: 1 / 2 / span 2;
+}
 
 /* ── First start and crash ── */
 
@@ -420,6 +457,13 @@
 .onboarding-side > .figure {
   width: 148px;
   margin-top: 12px;
+}
+/* A step can stay open for long, so the figure rests after about three seconds. */
+.onboarding-side .figure-thinking:not(.figure-arriving) > * {
+  animation-iteration-count: 2;
+}
+.onboarding-side .figure-speaking:not(.figure-arriving) > * {
+  animation-iteration-count: 6;
 }
 .onboarding-steps {
   display: grid;
@@ -473,6 +517,9 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: 46px max(32px, calc(50% - 332px)) 24px max(44px, calc(50% - 320px));
+  /* Scrolled content fades out at both edges; the background behind it is not one flat colour. */
+  mask-image: linear-gradient(transparent, #000 14px calc(100% - 14px), transparent);
+  scroll-padding-block: 24px;
   animation: rise 0.28s ease-out;
 }
 .onboarding-body h1 {
@@ -513,9 +560,11 @@
 .option {
   position: relative;
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-content: start;
-  gap: 5px;
-  padding: 18px;
+  align-items: center;
+  gap: 7px 11px;
+  padding: 16px 18px;
   border: 1.5px solid var(--stroke);
   border-radius: var(--radius-large);
   background: var(--card);
@@ -533,10 +582,16 @@
   background: color-mix(in srgb, var(--card), var(--accent) 9%);
 }
 .option .icon-tile {
-  margin-bottom: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
 }
 .option strong {
+  padding-right: 30px;
   font-size: 15.5px;
+}
+.option > span:not(.icon-tile, .option-mark) {
+  grid-column: 1 / -1;
 }
 .option > span:not(.icon-tile, .option-tags, .option-mark) {
   color: var(--muted);
@@ -547,11 +602,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 7px;
+  margin-top: 3px;
 }
 .option-mark {
   position: absolute;
-  top: 18px;
+  top: 21px;
   right: 18px;
   display: grid;
   place-items: center;
@@ -572,8 +627,11 @@
 }
 .option-simple {
   grid-template-columns: 1fr auto;
-  align-items: center;
   gap: 14px;
+  padding: 18px;
+}
+.option-simple strong {
+  padding-right: 0;
 }
 
 .tip-list {

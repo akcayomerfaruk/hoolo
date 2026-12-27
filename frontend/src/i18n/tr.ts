@@ -461,9 +461,10 @@ export const tr = {
   'ai.gemini_text':
     'Mesajların yanıtlanmak için Google’a gönderilir. Ücretsiz kullanımda Google bunları ürünlerini geliştirmek için kullanabilir.',
   'ai.key_get': 'Ücretsiz anahtar al',
-  'ai.key_hint': 'Kaydetmeden önce denenir. Windows’un parola kasasında saklanır.',
+  'ai.key_hint':
+    'Anahtarın yalnızca bu bilgisayarda, Windows’un güvenli parola deposunda saklanır. İstediğin zaman Ayarlar’dan değiştirebilir veya kaldırabilirsin.',
   'ai.key_ready': 'Gemini anahtarın kayıtlı',
-  'ai.key_ready_text': 'Windows’un parola kasasında saklanıyor.',
+  'ai.key_ready_text': 'Windows’un güvenli parola deposunda saklanıyor.',
   'ai.key_remove_question': 'Anahtar kaldırılsın mı?',
   'ai.key_remove_text': 'Gemini kullanan özellikler yeni bir anahtar ekleyene kadar çalışmaz.',
   'ai.key_replace': 'Değiştir',
@@ -750,7 +751,8 @@ export const tr = {
   'about.privacy': 'Gizlilik kısaca',
   'about.privacy_gemini':
     'Gemini’yi seçersen mesajların, eklediğin belgeler ve izin verdiğin ekran görüntüleri Google’a gider.',
-  'about.privacy_keys': 'Anahtarların ve hesap izinlerin Windows’un parola kasasında saklanır.',
+  'about.privacy_keys':
+    'Anahtarların ve hesap izinlerin Windows’un güvenli parola deposunda saklanır.',
   'about.privacy_local': 'Sohbetlerin, notların ve ayarların yalnızca bu bilgisayarda durur.',
   'about.privacy_none': 'Hoolo kullanım bilgisi toplamaz ve reklam göstermez.',
   'about.version': 'Sürüm {version}',
@@ -1009,5 +1011,5 @@ export const tr = {
   'onboarding.voice_text': 'Sesleri dinle ve hoşuna gideni seç.',
   'onboarding.welcome': 'Hoolo’ya hoş geldin',
   'onboarding.welcome_text':
-    'Bilgisayarında sana yardım eden kişisel asistanın. Birkaç kısa soruyla başlayalım, iki dakika sürer.',
+    'Bilgisayarında sana yardım eden kişisel asistanın. Birkaç kısa soruyla başlayalım.',
 } as const

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { t } from '../../i18n'
 import { Button, Field, SecretInput } from '../../ui/controls'
@@ -50,6 +50,11 @@ export function GeminiKey() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [replacing, setReplacing] = useState(false)
+  const buttons = useRef<HTMLDivElement>(null)
+  // The message pushes the button down, on a small screen out of sight.
+  useEffect(() => {
+    if (error) buttons.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
 
   const save = async () => {
     setBusy(true)
@@ -76,7 +81,7 @@ export function GeminiKey() {
       }}
     >
       <ol className="guide">
-        <li>
+        <li className="guide-beside">
           <strong>{t('ai.step_page')}</strong>
           <p>{t('ai.step_page_text')}</p>
           <Button
@@ -101,7 +106,7 @@ export function GeminiKey() {
               />
             )}
           </Field>
-          <div className="button-row">
+          <div className="button-row" ref={buttons}>
             <Button variant="primary" type="submit" busy={busy} disabled={!value.trim()}>
               {t('ai.key_save')}
             </Button>

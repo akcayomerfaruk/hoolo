@@ -75,9 +75,7 @@ export function PlaceFields() {
   return (
     <div className="place-fields">
       <Field label={t('general.country')}>{countrySelect}</Field>
-      <Field label={t('general.location')} hint={t('general.location_text')}>
-        {citySelect}
-      </Field>
+      <Field label={t('general.location')}>{citySelect}</Field>
     </div>
   )
 }

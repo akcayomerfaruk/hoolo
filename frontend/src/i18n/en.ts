@@ -460,9 +460,10 @@ export const en: Record<keyof typeof tr, string> = {
   'ai.gemini_text':
     'Your messages are sent to Google to be answered. With free use, Google may use them to improve its products.',
   'ai.key_get': 'Get a free key',
-  'ai.key_hint': 'It is tested before saving and kept in the Windows password vault.',
+  'ai.key_hint':
+    'Your key is stored only on this computer, in Windows’ secure password storage. You can change or remove it anytime in Settings.',
   'ai.key_ready': 'Your Gemini key is saved',
-  'ai.key_ready_text': 'It is kept in the Windows password vault.',
+  'ai.key_ready_text': 'It is kept in Windows’ secure password storage.',
   'ai.key_remove_question': 'Remove the key?',
   'ai.key_remove_text': 'Features that use Gemini stop working until you add a new key.',
   'ai.key_replace': 'Replace',
@@ -748,7 +749,8 @@ export const en: Record<keyof typeof tr, string> = {
   'about.privacy': 'Privacy in short',
   'about.privacy_gemini':
     'If you choose Gemini, your messages, added documents and allowed screenshots go to Google.',
-  'about.privacy_keys': 'Your keys and account permissions are kept in the Windows password vault.',
+  'about.privacy_keys':
+    'Your keys and account permissions are kept in Windows’ secure password storage.',
   'about.privacy_local': 'Your conversations, notes and settings stay on this computer.',
   'about.privacy_none': 'Hoolo collects no usage data and shows no ads.',
   'about.version': 'Version {version}',
@@ -1007,5 +1009,5 @@ export const en: Record<keyof typeof tr, string> = {
   'onboarding.voice_text': 'Listen to the voices and choose the one you like.',
   'onboarding.welcome': 'Welcome to Hoolo',
   'onboarding.welcome_text':
-    'Your personal assistant on your computer. Let’s start with a few short questions; it takes two minutes.',
+    'Your personal assistant on your computer. Let’s start with a few short questions.',
 }
