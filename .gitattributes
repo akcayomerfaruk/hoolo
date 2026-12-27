@@ -1,0 +1,9 @@
+# Metin dosyalarını depoda ve bilgisayarda LF olarak tut
+* text=auto eol=lf
+
+# Windows komut dosyaları LF ile hatalı çalışabilir
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+*.png binary
+*.ico binary

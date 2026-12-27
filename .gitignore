@@ -1,0 +1,61 @@
+# Ortam
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv/
+*.egg-info/
+node_modules/
+dist/
+build/
+release/
+.vite/
+*.tsbuildinfo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Konfigürasyon (API anahtarları)
+backend/config/api_keys.json
+backend/config/*.db
+backend/config/*.db-shm
+backend/config/*.db-wal
+backend/config/backups/
+backend/config/recovery/
+
+# Google Workspace OAuth tokenları
+backend/config/google_token.json
+backend/config/gmail_token.json
+
+# Spotify OAuth token
+backend/config/spotify_token.json
+
+# Loglar
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+npm-debug.log*
+
+# Vosk model
+models/
+
+# Geçici ses dosyaları
+*.tmp.mp3
+*.tmp.wav
+
+# Kaynak koddan çalışırken oluşan yerel veriler
+.hoolo-dev/
+# Left from the time before the program was called Hoolo.
+.nova-dev/
