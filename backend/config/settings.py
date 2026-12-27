@@ -58,6 +58,16 @@ SELECTABLE_PROVIDERS = {
     "tts_provider": ("windows", "edge_tts"),
 }
 SCREEN_CAPTURE_POLICIES = ("ask", "deny")
+# Offered by earlier versions. An order saved with one of them predates the current models.
+RETIRED_GEMINI_MODELS = {
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2-flash",
+    "gemini-2-flash-lite",
+}
 SPEAKING_STYLES = ("friendly", "formal", "playful")
 GENERAL_PREFERENCES: dict[str, type] = {
     "language": str,
@@ -110,11 +120,9 @@ class Settings:
 
     # ── API Anahtarları ────────────────────────────────────────────────────
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.6-flash"
-    gemini_model_fallbacks: str = (
-        "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash,"
-        "gemini-2.5-flash,gemini-2.5-flash-lite,gemini-2-flash,gemini-2-flash-lite"
-    )
+    # The strongest first; the last one has by far the largest free quota.
+    gemini_model: str = "gemini-helium"
+    gemini_model_fallbacks: str = "gemini-4-hydrogen,gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"
     gemini_live_model: str = "gemini-3.1-flash-live-preview"
     gemini_live_model_fallbacks: str = "gemini-2.5-flash-native-audio-preview-12-2025"
     gemini_live_auto_fallback: bool = True
@@ -241,7 +249,17 @@ class Settings:
 
         # 3. Sadece bilinen alanları aktar
         known = {k: v for k, v in data.items() if k in fields and not k.startswith("_")}
-        return cls(**known)
+        return cls(**known)._with_current_models()
+
+    def _with_current_models(self) -> Settings:
+        """Replace an order from an earlier version; models the user added by hand stay, at the end."""
+        saved = self.gemini_models
+        if RETIRED_GEMINI_MODELS.intersection(saved):
+            self.gemini_model = type(self).gemini_model
+            current = type(self).gemini_model_fallbacks.split(",")
+            added = [item for item in saved if item not in RETIRED_GEMINI_MODELS and item != self.gemini_model]
+            self.gemini_model_fallbacks = ",".join(dict.fromkeys([*current, *added]))
+        return self
 
     # ── Kaydetme ───────────────────────────────────────────────────────────
 

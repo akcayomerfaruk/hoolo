@@ -26,7 +26,7 @@ class GeminiFlashProvider(LLMProvider):
     def __init__(
         self,
         api_key: str,
-        model: str = "gemini-3.6-flash",
+        model: str = "gemini-helium",
         fallback_models: list[str] | None = None,
         client: Any = None,
     ) -> None:
