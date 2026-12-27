@@ -1,0 +1,42 @@
+name: Windows package
+
+# Elle başlatılır. Dosyalar çalışmanın sayfasından indirilir, hiçbir şey yayınlanmaz.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -e ".\backend[spotify,google,dev]"
+          npm.cmd --prefix frontend ci
+      - name: Build
+        shell: powershell
+        run: .\scripts\build_windows_package.ps1
+      - name: Try the packaged app
+        env:
+          HOOLO_TEST_EXECUTABLE: ${{ github.workspace }}\release\win-unpacked\Hoolo.exe
+        run: npm.cmd --prefix frontend run test:electron
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Hoolo-Windows
+          path: release/Hoolo-*.exe
+          if-no-files-found: error
