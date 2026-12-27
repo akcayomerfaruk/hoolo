@@ -6,8 +6,6 @@ A personal AI assistant for Windows that you can talk to or write to. Hoolo answ
 the computer, keeps notes and reminders, and does things on its own at the times you choose. Your
 conversations and notes stay on your computer.
 
-[Türkçe](README.tr.md)
-
 | Home | Chat |
 | :---: | :---: |
 | ![Home](docs/screenshots/01-home.png) | ![Chat](docs/screenshots/02-chat.png) |
