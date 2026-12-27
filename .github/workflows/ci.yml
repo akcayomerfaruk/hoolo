@@ -1,9 +1,12 @@
 name: CI
 
 on:
+  # Yalnızca belge veya ekran görüntüsü değişince testler çalışmaz.
   push:
     branches: [main]
+    paths-ignore: ['**.md', 'docs/**', LICENSE]
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', LICENSE]
 
 permissions:
   contents: read
@@ -35,7 +38,7 @@ jobs:
 
   frontend:
     name: Frontend tests and build
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
       run:

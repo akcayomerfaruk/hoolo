@@ -34,7 +34,7 @@ $env:HOOLO_TEST_EXECUTABLE = "$PWD\release\win-unpacked\Hoolo.exe"
 npm.cmd --prefix frontend run test:electron
 ```
 
-GitHub runs all of these on every push to `main`, and checks the packages for known vulnerabilities every week.
+GitHub runs all of these on every push to `main` that changes more than the documentation, and checks the packages for known vulnerabilities every week.
 
 ## Manual tests
 
