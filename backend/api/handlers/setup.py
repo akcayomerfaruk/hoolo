@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import traceback
 from typing import Annotated, Any, Literal
 
+import httpx
 from pydantic import Field, SecretStr
 
 from api.connection import manager
@@ -123,23 +126,34 @@ async def test_credential(context: Context, data: CredentialUpdate) -> None:
     key = data.value.get_secret_value().strip()
     if not key:
         raise RequestError(msg("settings.key_empty"))
+    # Anything else cannot be sent as a header, so it is not a key.
+    if not re.fullmatch(r"[!-~]+", key):
+        raise RequestError(msg("ai.unauthorized"))
     try:
         await asyncio.wait_for(asyncio.to_thread(_list_one_model, key), timeout=20)
     except TimeoutError as exc:
         raise RequestError(msg("ai.unavailable")) from exc
     except Exception as exc:
-        error = classify_gemini_error(exc)
+        code = getattr(exc, "code", None)
+        if not isinstance(code, int) and not isinstance(exc, httpx.TransportError):
+            # The message of the error is left out: it could contain the key.
+            trace = "".join(traceback.format_tb(exc.__traceback__))
+            logger.error("Gemini key test broke: %s\n%s", type(exc).__name__, trace)
+            raise RequestError(msg("settings.key_test_failed")) from None
+        logger.warning("Gemini key test failed: %s %s", type(exc).__name__, code or "")
         # Google answers a malformed key with a plain 400.
-        if getattr(exc, "code", None) == 400:
+        if code == 400:
             raise RequestError(msg("ai.unauthorized")) from exc
-        raise RequestError(str(error)) from exc
+        raise RequestError(str(classify_gemini_error(exc))) from exc
     await context.reply("settings.credentials.tested", name=data.name, message=msg("settings.key_valid"))
 
 
 def _list_one_model(key: str) -> None:
     from google import genai
 
-    next(iter(genai.Client(api_key=key).models.list(config={"page_size": 1})), None)
+    # Without a name the client is closed before the request is sent.
+    with genai.Client(api_key=key) as client:
+        next(iter(client.models.list(config={"page_size": 1})), None)
 
 
 @speech_router.on("speech.options")

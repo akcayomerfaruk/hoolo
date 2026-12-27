@@ -215,6 +215,10 @@ _CATALOG: dict[str, tuple[str, str]] = {
     "provider.not_installed": ("Bu sürümde bulunmuyor.", "Not included in this version."),
     # Settings
     "settings.key_valid": ("Anahtar çalışıyor.", "The key works."),
+    "settings.key_test_failed": (
+        "Anahtar denenirken Hoolo'da bir sorun oluştu. Anahtarın kaydedilmedi.",
+        "Something went wrong in Hoolo while testing the key. Your key was not saved.",
+    ),
     "settings.key_empty": ("Önce bir anahtar yapıştır.", "Paste a key first."),
 }
 
