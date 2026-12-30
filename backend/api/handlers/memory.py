@@ -9,12 +9,12 @@ from pydantic import Field
 
 from api.protocol import Context, Request, RequestError, Router
 from core.messages import msg
+from core.news_sources import Topic
 from memory.facts import delete_fact_by_id, list_facts, update_fact
-from memory.research import get_preferences as get_research_preferences
-from memory.research import update_preferences as update_research_preferences
+from memory.research import get_interests, update_interests
 
 facts_router = Router(error_type="memory.error")
-research_router = Router(error_type="research.preferences.error")
+interests_router = Router(error_type="interests.error")
 
 FactId = Annotated[int, Field(gt=0)]
 
@@ -31,9 +31,13 @@ class FactDelete(Request):
     fact_id: FactId
 
 
-class ResearchUpdate(Request):
-    interests: list[str]
-    excluded_topics: list[str]
+Word = Annotated[str, Field(min_length=1, max_length=80)]
+
+
+class InterestsUpdate(Request):
+    topics: list[Topic]
+    words: Annotated[list[Word], Field(max_length=50)]
+    excluded: Annotated[list[Word], Field(max_length=50)]
 
 
 @facts_router.on("memory.list")
@@ -65,22 +69,16 @@ async def delete_memory(context: Context, data: FactDelete) -> None:
     await context.broadcast("memory.updated", action="delete", fact_id=data.fact_id)
 
 
-@research_router.on("research.preferences.get")
-async def get_research(context: Context, data: Request) -> None:
-    await context.reply(
-        "research.preferences.result",
-        preferences=await asyncio.to_thread(get_research_preferences),
-    )
+@interests_router.on("interests.get")
+async def send_interests(context: Context, data: Request) -> None:
+    interests = await asyncio.to_thread(get_interests)
+    await context.reply("interests.get.result", interests=interests.as_dict())
 
 
-@research_router.on("research.preferences.update")
-async def update_research(context: Context, data: ResearchUpdate) -> None:
-    preferences = await asyncio.to_thread(
-        update_research_preferences,
-        interests=data.interests,
-        excluded_topics=data.excluded_topics,
-    )
-    await context.reply("research.preferences.update.result", preferences=preferences)
+@interests_router.on("interests.update")
+async def save_interests(context: Context, data: InterestsUpdate) -> None:
+    interests = await asyncio.to_thread(update_interests, topics=data.topics, words=data.words, excluded=data.excluded)
+    await context.reply("interests.update.result", interests=interests.as_dict())
 
 
-router = Router().include(facts_router, research_router)
+router = Router().include(facts_router, interests_router)

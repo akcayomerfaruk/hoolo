@@ -157,6 +157,39 @@ export function Select({
   )
 }
 
+/** Any number of a few choices. */
+export function Chips<T extends string>({
+  options,
+  chosen,
+  label,
+  onChange,
+}: {
+  options: Array<{ value: T; label: string }>
+  chosen: T[]
+  label: string
+  onChange: (chosen: T[]) => void
+}) {
+  return (
+    <div className="chips" role="group" aria-label={label}>
+      {options.map(({ value, label: name }) => {
+        const pressed = chosen.includes(value)
+        return (
+          <button
+            type="button"
+            key={value}
+            aria-pressed={pressed}
+            onClick={() =>
+              onChange(pressed ? chosen.filter((item) => item !== value) : [...chosen, value])
+            }
+          >
+            {name}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Sends the value when the user lets go, not for every pixel. */
 export function Slider({
   value,

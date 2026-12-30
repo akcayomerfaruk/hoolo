@@ -28,6 +28,7 @@ Electron (frontend/electron)
 | Page of the main window | `frontend/src/pages.ts` loads it when it is first shown; its place in the menu is in `MainWindow.tsx`, the small windows are in `SmallWindow.tsx` |
 | Setting | `backend/config/settings.py` |
 | Button, list, calendar, menu | `frontend/src/ui/`; screens use only these shared parts, colors are in `styles/themes.css` |
+| Topics and publishers of the news | `backend/core/news_sources.py`; the names of the topics are also in `i18n/` as `topic.*` |
 | Countries and cities | `frontend/src/features/places/`; `scripts/build_cities.py` creates `cities.txt` from GeoNames data |
 | Text | `i18n/tr.ts` and `en.ts` in the interface; `text("Türkçe", "English")` in the backend |
 | Colors and layout | `frontend/src/styles/` |

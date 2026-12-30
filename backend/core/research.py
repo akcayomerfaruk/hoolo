@@ -1,31 +1,46 @@
-"""Selected-source RSS research, deliberately limited to safe metadata."""
+"""Headlines of the chosen publishers. Only titles, links and dates are read, never the pages themselves."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
-from typing import Any, Protocol
+from itertools import zip_longest
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from core.folding import fold
+from core.messages import current_language, text
+from core.news_sources import SOURCES, TOPIC_NAMES, TOPICS, Source, Topic, topic_named
 from memory import research as research_store
+from memory.research import Interests
+
+logger = logging.getLogger(__name__)
 
 MAX_FEED_BYTES = 1_000_000
-_TRACKING_PARAMETERS = {"fbclid", "gclid", "mc_cid", "mc_eid"}
+MAX_AGE = timedelta(days=7)
+SHORT_WORD = 3
+_TRACKING_PARAMETERS = {"at_campaign", "at_medium", "fbclid", "gclid", "mc_cid", "mc_eid"}
 
 
 @dataclass(frozen=True)
 class FeedItem:
     title: str
     url: str
-    published_at: str | None
+    published_at: datetime | None
+
+
+@dataclass(frozen=True)
+class Headline:
+    source: Source
+    item: FeedItem
 
 
 def _clean_text(value: str | None, *, limit: int = 400) -> str:
-    text = re.sub(r"\s+", " ", (value or "").replace("\x00", " ")).strip()
-    return text[:limit]
+    return re.sub(r"\s+", " ", (value or "").replace("\x00", " ")).strip()[:limit]
 
 
 def _title_key(title: str) -> str:
@@ -47,13 +62,15 @@ def _normalize_url(value: str) -> str | None:
         return None
 
 
-def _parse_datetime(value: str | None) -> str | None:
-    if not value:
-        return None
-    try:
-        return parsedate_to_datetime(value.strip()).astimezone().isoformat(timespec="seconds")
-    except (TypeError, ValueError, IndexError):
-        return _clean_text(value, limit=80) or None
+def _parse_datetime(value: str) -> datetime | None:
+    """RSS writes dates like an e-mail, Atom in the ISO format."""
+    for parse in (parsedate_to_datetime, datetime.fromisoformat):
+        try:
+            parsed = parse(value.strip())
+        except (TypeError, ValueError, IndexError):
+            continue
+        return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return None
 
 
 def _element_text(parent: ET.Element, names: set[str]) -> str:
@@ -89,12 +106,12 @@ def _parse_feed(raw: bytes) -> list[FeedItem]:
     return items
 
 
-def _fetch_feed(source: dict[str, Any]) -> list[FeedItem]:
-    # Sources are curated in migrations; HTTPS/no redirects stops private redirect targets.
+def _fetch_feed(source: Source) -> list[FeedItem]:
+    # Only the publishers of `news_sources`; refusing redirects keeps it that way.
     import requests  # Only the news need it.
 
     response = requests.get(
-        source["feed_url"],
+        source.feed_url,
         headers={"User-Agent": "Hoolo/1.0 research metadata"},
         timeout=10,
         allow_redirects=False,
@@ -110,88 +127,114 @@ def _fetch_feed(source: dict[str, Any]) -> list[FeedItem]:
     return _parse_feed(bytes(content))
 
 
-class ResearchProvider(Protocol):
-    """Future paid/search providers implement this small, metadata-only boundary."""
-
-    def fetch(self, source: dict[str, Any]) -> list[FeedItem]: ...
-
-
-class RssResearchProvider:
-    def fetch(self, source: dict[str, Any]) -> list[FeedItem]:
-        return _fetch_feed(source)
-
-
-class ResearchService:
-    """Build source-backed briefings without general web-search or page scraping."""
-
-    def __init__(self, provider: ResearchProvider | None = None) -> None:
-        self._provider = provider or RssResearchProvider()
-
-    async def briefing(self, *, topic: str = "technology", limit: int = 5) -> str:
-        topic = topic.strip().casefold() or "technology"
-        if topic != "technology":
-            return "Bu sürümde araştırma gündemi yalnızca teknoloji kaynaklarıyla sınırlı."
-        limit = max(1, min(limit, 10))
-        preferences = research_store.get_preferences()
-        if topic in {item.casefold() for item in preferences["excluded_topics"]}:
-            return "Bu konu araştırma tercihlerinde hariç tutulmuş."
-
-        sources = research_store.list_sources(category=topic)
-        collected: list[tuple[dict[str, Any], FeedItem]] = []
-        errors: list[str] = []
-        for source in sources:
-            try:
-                for item in await asyncio.to_thread(self._provider.fetch, source):
-                    collected.append((source, item))
-            except Exception as exc:  # noqa: BLE001 - one broken feed must not hide the others
-                errors.append(f"{source['title']}: {type(exc).__name__}")
-
-        seen_titles: set[str] = set()
-        item_ids: list[str] = []
-        rendered: list[str] = []
-        for source, item in collected:
-            key = _title_key(item.title)
-            if not key or key in seen_titles:
-                continue
-            seen_titles.add(key)
-            item_id = research_store.upsert_item(
-                source_id=source["id"],
-                normalized_url=item.url,
-                url=item.url,
-                title=item.title,
-                title_key=key,
-                published_at=item.published_at,
-            )
-            item_ids.append(item_id)
-            rendered.append(
-                f"- [{item.title}]({item.url}) — {source['title']}"
-                + (f" ({item.published_at})" if item.published_at else "")
-            )
-            if len(rendered) >= limit:
-                break
-
-        status = "failed" if not rendered else ("partial" if errors else "completed")
-        saved = research_store.create_briefing(topic=topic, status=status, item_ids=item_ids, errors=errors)
-        if not rendered:
-            return "Seçili kaynaklardan şu anda başlık alınamadı. Daha sonra tekrar deneyebilirsin."
-        note = "\n\nBazı kaynaklar bu turda alınamadı." if errors else ""
-        return (
-            "Güvenilir kaynaklardan teknoloji gündemi:\n"
-            + "\n".join(rendered)
-            + f"\n\nAraştırma kaydı: {saved['id']}"
-            + note
-        )
-
-    def latest_sources(self, *, topic: str = "technology") -> str:
-        briefing = research_store.latest_briefing(topic=topic)
-        if briefing is None:
-            return "Henüz kayıtlı bir araştırma özeti yok. Önce teknoloji gündemini araştırabilirim."
-        items = research_store.get_items(briefing["item_ids"])
-        if not items:
-            return "Bu araştırma özetinde kaynak maddesi yok."
-        return "Son araştırmanın kaynakları:\n" + "\n".join(
-            f"- [{item['title']}]({item['url']}) — {item['source_title']}" for item in items
-        )
+def _mentions(title: str, words: list[str]) -> bool:
+    """Whether a headline is about one of the words, with whatever ending they have there."""
+    title = fold(title)
+    for word in map(fold, words):
+        # "ai" must not find "airline", but "fenerbahce" has to find "fenerbahcenin".
+        ending = r"(?!\w)" if len(word) <= SHORT_WORD else ""
+        if re.search(rf"(?<!\w){re.escape(word)}{ending}", title):
+            return True
+    return False
 
 
-research_service = ResearchService()
+def _is_recent(item: FeedItem, now: datetime) -> bool:
+    return item.published_at is None or now - item.published_at <= MAX_AGE
+
+
+def _in_turn(lists: list[list[Headline]]) -> list[Headline]:
+    """One of each list after the other, so that no publisher and no topic fills the briefing alone."""
+    return [headline for row in zip_longest(*lists) for headline in row if headline is not None]
+
+
+async def _collect(sources: list[Source]) -> tuple[list[list[Headline]], bool]:
+    """The recent headlines of every source, the newest first, and whether a source failed."""
+    answers = await asyncio.gather(
+        *(asyncio.to_thread(_fetch_feed, source) for source in sources), return_exceptions=True
+    )
+    now = datetime.now(UTC)
+    found: list[list[Headline]] = []
+    for source, answer in zip(sources, answers, strict=True):
+        if isinstance(answer, BaseException):
+            logger.info("Haber kaynağı okunamadı (%s): %s", source.id, type(answer).__name__)
+            continue
+        recent = [item for item in answer if _is_recent(item, now)]
+        recent.sort(key=lambda item: item.published_at or now - MAX_AGE, reverse=True)
+        found.append([Headline(source, item) for item in recent])
+    return found, len(found) < len(sources)
+
+
+def _choose(found: list[list[Headline]], topics: list[Topic], likes: Interests, limit: int) -> list[Headline]:
+    """What mentions the user's own words first, then the chosen topics in turn."""
+    wanted = [[one for one in headlines if not _mentions(one.item.title, likes.excluded)] for headlines in found]
+    mentioned = _in_turn(
+        [
+            _in_turn([[one for one in headlines if _mentions(one.item.title, [word])] for headlines in wanted])
+            for word in likes.words
+        ]
+    )
+    by_topic = _in_turn(
+        [
+            _in_turn([headlines for headlines in wanted if headlines and headlines[0].source.topic == topic])
+            for topic in topics
+        ]
+    )
+    chosen: dict[str, Headline] = {}
+
+    def add(headlines: list[Headline], up_to: int) -> None:
+        for one in headlines:
+            key = _title_key(one.item.title)
+            if key and len(chosen) < up_to:
+                chosen.setdefault(key, one)
+
+    # A common word would fill the whole briefing, so half of it belongs to the topics.
+    add(mentioned, (limit + 1) // 2)
+    add(by_topic, limit)
+    add(mentioned, limit)
+    return list(chosen.values())
+
+
+def _line(headline: Headline) -> str:
+    item = headline.item
+    when = f" ({item.published_at.astimezone():%d.%m. %H:%M})" if item.published_at else ""
+    return f"- [{item.title}]({item.url}) — {headline.source.title}{when}"
+
+
+async def briefing(topic: str = "", limit: int = 5) -> str:
+    """Headlines about one topic, or about what the user chose in the settings."""
+    likes = research_store.get_interests()
+    asked = topic_named(topic) if topic.strip() else None
+    if topic.strip() and asked is None:
+        known = ", ".join(text(*names) for names in TOPIC_NAMES.values())
+        return text(f"Bu konuda kaynak yok. Konular: {known}.", f"There is no source for this. Topics: {known}.")
+    # Without any choice there is something of everything.
+    topics = [asked] if asked else likes.topics or ([] if likes.words else list(TOPICS))
+    # The user's own words may appear anywhere, except in a topic that is not wanted.
+    unwanted = {topic_named(word) for word in likes.excluded}
+    searched = topics if asked or not likes.words else [one for one in TOPICS if one not in unwanted]
+    language = current_language()
+    sources = [source for source in SOURCES if source.language == language and source.topic in searched]
+
+    found, incomplete = await _collect(sources)
+    chosen = _choose(found, topics, likes, max(1, min(limit, 10)))
+    research_store.save_briefing(
+        topic=asked or "interests",
+        status="failed" if not chosen else "partial" if incomplete else "completed",
+        headlines=[(one.source, one.item, _title_key(one.item.title)) for one in chosen],
+    )
+    if not found:
+        return text("Haber kaynaklarına şu anda ulaşılamıyor.", "The news sources cannot be reached right now.")
+    if not chosen:
+        return text("İlgi alanlarına uyan yeni haber yok.", "There is no recent news about your interests.")
+    names = ", ".join([*(text(*TOPIC_NAMES[one]) for one in topics), *([] if asked else likes.words)])
+    note = text("\n\nBazı kaynaklara ulaşılamadı.", "\n\nSome sources could not be reached.") if incomplete else ""
+    return text(f"Haberler ({names}):\n", f"News ({names}):\n") + "\n".join(map(_line, chosen)) + note
+
+
+def latest_sources() -> str:
+    items = research_store.latest_items()
+    if not items:
+        return text("Henüz hazırlanmış bir haber özeti yok.", "There is no news briefing yet.")
+    return text("Son haber özetinin kaynakları:\n", "The sources of the last briefing:\n") + "\n".join(
+        f"- [{item['title']}]({item['url']}) — {item['source_title']}" for item in items
+    )

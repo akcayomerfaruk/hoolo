@@ -48,7 +48,7 @@ describe('texts', () => {
       .map(([, source]) => source)
       .join('\n')
     const composed =
-      /^(nav|theme|shortcuts|briefing|memory|power|tool|speech|figure)\.|^trigger\.\w+_text$/
+      /^(nav|theme|shortcuts|briefing|memory|power|tool|speech|figure|topic)\.|^trigger\.\w+_text$/
     expect(keys.filter((key) => !composed.test(key) && !sources.includes(`'${key}'`))).toEqual([])
   })
 

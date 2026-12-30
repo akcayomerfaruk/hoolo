@@ -233,7 +233,7 @@ _BRIEFING = {
     "calendar": ("bugünkü takvim", "today's calendar"),
     "gmail": ("e-posta özeti", "e-mail summary"),
     "todos": ("yapılacaklar", "to-dos"),
-    "news": ("teknoloji gündemi", "technology news"),
+    "news": ("haberler", "news"),
 }
 
 

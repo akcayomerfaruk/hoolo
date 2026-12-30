@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 from api.handlers.live import live_sessions
 from api.runtime import state
 from core.messages import msg
+from memory.research import Interests
 from tests.support.requests import dispatch
 
 
@@ -55,26 +56,18 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(broadcast.await_count, 2)
 
-    async def test_research_preferences_are_correlated(self) -> None:
+    async def test_interests_are_saved_and_checked(self) -> None:
         websocket = AsyncMock()
-        preferences = {"interests": ["technology"], "excluded_topics": []}
+        chosen = {"topics": ["sports"], "words": ["satranç"], "excluded": []}
         with (
-            patch("api.handlers.memory.get_research_preferences", return_value=preferences),
-            patch("api.handlers.memory.update_research_preferences", return_value=preferences) as update,
+            patch("api.handlers.memory.update_interests", return_value=Interests(**chosen)) as update,
             patch("api.connection.manager.send", new=AsyncMock()) as send,
         ):
-            await dispatch(websocket, {"type": "research.preferences.get", "payload": {"request_id": "research-1"}})
-            await dispatch(
-                websocket,
-                {
-                    "type": "research.preferences.update",
-                    "payload": {"request_id": "research-2", "interests": ["technology"], "excluded_topics": []},
-                },
-            )
-        update.assert_called_once_with(interests=["technology"], excluded_topics=[])
+            for payload in (chosen, {**chosen, "topics": ["gossip"]}):
+                await dispatch(websocket, {"type": "interests.update", "payload": {"request_id": "1", **payload}})
+        update.assert_called_once_with(**chosen)
         self.assertEqual(
-            [call.args[1]["type"] for call in send.await_args_list],
-            ["research.preferences.result", "research.preferences.update.result"],
+            [call.args[1]["type"] for call in send.await_args_list], ["interests.update.result", "interests.error"]
         )
 
     async def test_alarm_preferences_are_validated_and_returned(self) -> None:

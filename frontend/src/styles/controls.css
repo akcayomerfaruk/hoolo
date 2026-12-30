@@ -690,6 +690,9 @@ input[type='checkbox']:disabled {
   flex-wrap: wrap;
   gap: 6px;
 }
+.chips + .field-pair {
+  margin-top: 18px;
+}
 .segmented {
   gap: 2px;
   padding: 3px;

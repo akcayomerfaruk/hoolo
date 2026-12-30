@@ -17,6 +17,7 @@ import {
 import { ConfirmDialog, Dialog } from '../../ui/Dialog'
 import { attempt } from '../../ui/feedback'
 import { Badge, Card, Disclosure, Row } from '../../ui/layout'
+import { Interests } from './Interests'
 import { saveScreenPolicy, settingsStore, updateGeneral } from './store'
 
 const CATEGORIES: MemoryCategory[] = ['identity', 'preference', 'project', 'note']
@@ -155,64 +156,6 @@ function Memory() {
           </p>
         </ConfirmDialog>
       )}
-    </Card>
-  )
-}
-
-type Topics = { interests: string[]; excluded_topics: string[] }
-
-function Interests() {
-  const [topics, setTopics] = useState<Topics | null>(null)
-
-  useEffect(
-    () =>
-      client.whenOnline(
-        () =>
-          void attempt(async () => {
-            const { preferences } = await client.request<{ preferences: Topics }>(
-              'research.preferences.get',
-            )
-            setTopics(preferences)
-          }),
-      ),
-    [],
-  )
-
-  if (!topics) return null
-  const update = (changes: Partial<Topics>) => {
-    const { interests, excluded_topics } = { ...topics, ...changes }
-    setTopics({ interests, excluded_topics })
-    void attempt(() =>
-      client.request('research.preferences.update', { interests, excluded_topics }),
-    )
-  }
-
-  return (
-    <Card title={t('interests.title')} icon="sparkle" description={t('interests.text')}>
-      <div className="setup-panel field-pair">
-        <Field label={t('interests.wanted')}>
-          {(id) => (
-            <TagInput
-              id={id}
-              values={topics.interests}
-              label={t('interests.wanted')}
-              placeholder={t('common.type_and_enter')}
-              onChange={(interests) => update({ interests })}
-            />
-          )}
-        </Field>
-        <Field label={t('interests.excluded')}>
-          {(id) => (
-            <TagInput
-              id={id}
-              values={topics.excluded_topics}
-              label={t('interests.excluded')}
-              placeholder={t('common.type_and_enter')}
-              onChange={(excluded_topics) => update({ excluded_topics })}
-            />
-          )}
-        </Field>
-      </div>
     </Card>
   )
 }

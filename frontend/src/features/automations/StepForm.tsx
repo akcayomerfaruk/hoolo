@@ -1,40 +1,12 @@
 import type { ReactNode } from 'react'
 
-import type { BriefingItem, Step } from '../../core/types'
+import type { Step } from '../../core/types'
 import { t } from '../../i18n'
-import type { MessageKey } from '../../i18n'
-import { NumberInput, Select, Slider, TextInput } from '../../ui/controls'
+import { Chips, NumberInput, Select, Slider, TextInput } from '../../ui/controls'
 import { AppInput } from '../computer/AppInput'
 import { computerStore } from '../computer/store'
 import { BRIEFING_ITEMS, STEPS } from './catalog'
 import { FolderInput, Options } from './fields'
-
-function BriefingItems({
-  chosen,
-  label,
-  onChange,
-}: {
-  chosen: BriefingItem[]
-  label: string
-  onChange: (items: BriefingItem[]) => void
-}) {
-  const toggle = (item: BriefingItem) =>
-    onChange(chosen.includes(item) ? chosen.filter((known) => known !== item) : [...chosen, item])
-  return (
-    <div className="chips" role="group" aria-label={label}>
-      {BRIEFING_ITEMS.map((item) => (
-        <button
-          type="button"
-          key={item}
-          aria-pressed={chosen.includes(item)}
-          onClick={() => toggle(item)}
-        >
-          {t(`briefing.${item}` as MessageKey)}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 /** One of the window layouts the user saved on the computer page. */
 function LayoutInput({
@@ -84,7 +56,8 @@ export function StepForm({
   switch (step.kind) {
     case 'briefing':
       return (
-        <BriefingItems
+        <Chips
+          options={BRIEFING_ITEMS.map((item) => ({ value: item, label: t(`briefing.${item}`) }))}
           chosen={step.items}
           label={label}
           onChange={(items) => onChange({ ...step, items })}

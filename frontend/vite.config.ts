@@ -11,6 +11,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     clearMocks: true,
+    // Reading every page for the first time takes a while on a busy computer.
+    hookTimeout: 30_000,
     exclude: ['tests/**', 'node_modules/**', 'dist/**'],
   },
   server: {

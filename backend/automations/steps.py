@@ -14,9 +14,9 @@ from actions.google_calendar import calendar_control
 from actions.weather import WeatherUnavailable, describe_current, fetch_weather
 from automations import model
 from config.settings import Settings
+from core import research
 from core.bus import bus
 from core.messages import text
-from core.research import ResearchService
 from desktop import DesktopError, apps, changes, power, system, windows
 from memory import desktop_state
 from memory.notes import due_todos
@@ -103,7 +103,7 @@ class StepRunner:
             titles = ", ".join(str(todo["title"]) for todo in todos[:8])
             return text(f"Yapılacaklar ({len(todos)}): {titles}.", f"To do ({len(todos)}): {titles}.")
         if item == "news":
-            return await ResearchService().briefing(topic="technology", limit=3)
+            return await research.briefing(limit=3)
         if not self.settings.has_google_calendar():
             raise StepFailed(text("Google hesabı bağlı değil.", "Google is not connected."))
         result = str(

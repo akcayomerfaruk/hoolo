@@ -271,6 +271,11 @@ export type Step =
   | { kind: 'ask'; prompt: string }
   | { kind: 'wait'; seconds: number }
 
+export type NewsTopic =
+  'world' | 'economy' | 'technology' | 'science' | 'health' | 'sports' | 'culture' | 'games'
+/** Headlines with one of the `words` come first, those with an `excluded` one are left out. */
+export type Interests = { topics: NewsTopic[]; words: string[]; excluded: string[] }
+
 export type AutomationDraft = { title: string; trigger: Trigger; steps: Step[]; enabled: boolean }
 
 export type Automation = AutomationDraft & {

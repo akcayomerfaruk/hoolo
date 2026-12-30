@@ -1,12 +1,15 @@
-"""Persistent source metadata and briefing history for the local research feature."""
+"""What the user likes to read about, and the briefings that were made of it."""
 
 from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 
+from core.news_sources import TOPICS, Source, Topic, topic_named
 from memory.db import get_db
 
 
@@ -14,109 +17,101 @@ def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-def list_sources(*, category: str = "technology") -> list[dict[str, Any]]:
-    return [
-        dict(row)
-        for row in get_db().execute(
-            "SELECT * FROM research_sources WHERE enabled = 1 AND category = ? ORDER BY title", (category,)
-        )
-    ]
+@dataclass(frozen=True)
+class Interests:
+    topics: list[Topic]
+    #: Headlines with these words come first.
+    words: list[str]
+    #: Headlines with these words are left out.
+    excluded: list[str]
+
+    def as_dict(self) -> dict[str, list[str]]:
+        return asdict(self)
 
 
-def get_preferences() -> dict[str, list[str]]:
+def get_interests() -> Interests:
+    """Topics and words are saved in one list, and may have been typed by hand in an earlier version."""
     row = (
         get_db()
         .execute("SELECT interests_json, excluded_topics_json FROM research_preferences WHERE id = 1")
         .fetchone()
     )
-    if row is None:
-        return {"interests": ["technology"], "excluded_topics": []}
-    return {"interests": json.loads(row["interests_json"]), "excluded_topics": json.loads(row["excluded_topics_json"])}
+    liked, excluded = json.loads(row["interests_json"]), json.loads(row["excluded_topics_json"])
+    chosen = {topic_named(name) for name in liked} - {topic_named(name) for name in excluded}
+    return Interests(
+        topics=[topic for topic in TOPICS if topic in chosen],
+        words=[name for name in liked if topic_named(name) is None],
+        excluded=excluded,
+    )
 
 
-def update_preferences(*, interests: list[str], excluded_topics: list[str]) -> dict[str, list[str]]:
-    if not all(isinstance(item, str) and 0 < len(item.strip()) <= 80 for item in interests + excluded_topics):
-        raise ValueError("Araştırma tercihleri geçersiz.")
+def update_interests(*, topics: list[Topic], words: list[str], excluded: list[str]) -> Interests:
+    # A topic that is chosen now is wanted, whatever was said about it before.
+    excluded = [word for word in excluded if topic_named(word) not in topics]
     get_db().execute(
         "UPDATE research_preferences SET interests_json = ?, excluded_topics_json = ?, updated_at = ? WHERE id = 1",
-        (
-            json.dumps(sorted({item.strip() for item in interests})),
-            json.dumps(sorted({item.strip() for item in excluded_topics})),
-            _now(),
-        ),
+        (_as_list([*topics, *words]), _as_list(excluded), _now()),
     )
     get_db().commit()
-    return get_preferences()
+    return get_interests()
 
 
-def upsert_item(
-    *, source_id: str, normalized_url: str, url: str, title: str, title_key: str, published_at: str | None
-) -> str:
-    conn = get_db()
-    row = conn.execute(
-        "SELECT id FROM research_items WHERE source_id = ? AND normalized_url = ?", (source_id, normalized_url)
-    ).fetchone()
-    if row:
-        return str(row["id"])
-    item_id = str(uuid.uuid4())
-    conn.execute(
+def _as_list(words: Iterable[str]) -> str:
+    """Each one once, in the order they were added."""
+    return json.dumps(list(dict.fromkeys(word.strip() for word in words if word.strip())), ensure_ascii=False)
+
+
+class Item(Protocol):
+    @property
+    def title(self) -> str: ...
+    @property
+    def url(self) -> str: ...
+    @property
+    def published_at(self) -> datetime | None: ...
+
+
+def save_briefing(*, topic: str, status: str, headlines: list[tuple[Source, Item, str]]) -> None:
+    connection = get_db()
+    with connection:
+        item_ids = [_save_item(source, item, title_key) for source, item, title_key in headlines]
+        connection.execute(
+            "INSERT INTO research_briefings(id, topic, status, created_at, item_ids_json) VALUES (?, ?, ?, ?, ?)",
+            (str(uuid.uuid4()), topic, status, datetime.now(UTC).isoformat(), json.dumps(item_ids)),
+        )
+
+
+def _save_item(source: Source, item: Item, title_key: str) -> str:
+    connection = get_db()
+    now = _now()
+    connection.execute(
+        "INSERT INTO research_sources(id, title, feed_url, domain, category, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, "
+        "feed_url = excluded.feed_url, category = excluded.category, updated_at = excluded.updated_at",
+        (source.id, source.title, source.feed_url, source.feed_url.split("/")[2], source.topic, now, now),
+    )
+    published = item.published_at.isoformat(timespec="seconds") if item.published_at else None
+    row = connection.execute(
         "INSERT INTO research_items"
         "(id, source_id, normalized_url, url, title, title_key, published_at, fetched_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (item_id, source_id, normalized_url, url, title[:400], title_key[:400], published_at, _now()),
-    )
-    conn.commit()
-    return item_id
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(source_id, normalized_url) DO UPDATE SET fetched_at = excluded.fetched_at RETURNING id",
+        (str(uuid.uuid4()), source.id, item.url, item.url, item.title, title_key, published, now),
+    ).fetchone()
+    return str(row["id"])
 
 
-def create_briefing(*, topic: str, status: str, item_ids: list[str], errors: list[str]) -> dict[str, Any]:
-    briefing_id = str(uuid.uuid4())
-    created_at = _now()
-    get_db().execute(
-        "INSERT INTO research_briefings(id, topic, status, created_at, item_ids_json, errors_json) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        (briefing_id, topic, status, created_at, json.dumps(item_ids), json.dumps(errors)),
-    )
-    get_db().commit()
-    return {
-        "id": briefing_id,
-        "topic": topic,
-        "status": status,
-        "created_at": created_at,
-        "item_ids": item_ids,
-        "errors": errors,
-    }
-
-
-def latest_briefing(*, topic: str = "technology") -> dict[str, Any] | None:
-    row = (
-        get_db()
-        .execute("SELECT * FROM research_briefings WHERE topic = ? ORDER BY created_at DESC LIMIT 1", (topic,))
-        .fetchone()
-    )
-    if row is None:
-        return None
-    result = dict(row)
-    result["item_ids"] = json.loads(result.pop("item_ids_json"))
-    result["errors"] = json.loads(result.pop("errors_json"))
-    return result
-
-
-def get_items(item_ids: list[str]) -> list[dict[str, Any]]:
-    if not item_ids:
+def latest_items() -> list[dict[str, Any]]:
+    """The headlines of the last briefing, in its order."""
+    connection = get_db()
+    briefing = connection.execute(
+        "SELECT item_ids_json FROM research_briefings WHERE status != 'failed' ORDER BY created_at DESC LIMIT 1"
+    ).fetchone()
+    if briefing is None:
         return []
-    placeholders = ",".join("?" for _ in item_ids)
-    rows = (
-        get_db()
-        .execute(
-            f"""
-            SELECT research_items.*, research_sources.title AS source_title, research_sources.domain AS source_domain
-            FROM research_items JOIN research_sources ON research_sources.id = research_items.source_id
-            WHERE research_items.id IN ({placeholders})
-            """,  # noqa: S608 - only question marks are inserted
-            item_ids,
-        )
-        .fetchall()
+    rows = connection.execute(
+        "SELECT research_items.title, research_items.url, research_sources.title AS source_title "
+        "FROM json_each(?) AS chosen JOIN research_items ON research_items.id = chosen.value "
+        "JOIN research_sources ON research_sources.id = research_items.source_id ORDER BY chosen.key",
+        (briefing["item_ids_json"],),
     )
-    by_id = {row["id"]: dict(row) for row in rows}
-    return [by_id[item_id] for item_id in item_ids if item_id in by_id]
+    return [dict(row) for row in rows]
