@@ -11,7 +11,6 @@ from typing import Any
 from core.audio import play_wav
 from core.messages import msg
 from core.speech_text import speakable_text
-from providers import register_provider
 from providers.base import ProviderError, TTSProvider
 
 logger = logging.getLogger(__name__)
@@ -36,7 +35,6 @@ def choose_voice(voices: list[dict[str, str]], preferred: str, language: str) ->
     return next(matching, None)
 
 
-@register_provider("tts", "windows")
 class WindowsTTS(TTSProvider):
     name = "windows"
 

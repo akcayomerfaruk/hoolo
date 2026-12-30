@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
 import { client } from './core/client'
@@ -9,6 +9,9 @@ import { toolStore } from './features/approvals/store'
 import { settingsStore } from './features/settings/store'
 import { FakeBackend, fakeDesktop, general } from './test/backend'
 import { toastStore } from './ui/feedback'
+import { loadWindows } from './test/windows'
+
+beforeAll(loadWindows)
 
 let backend: FakeBackend
 let desktop: HooloDesktop

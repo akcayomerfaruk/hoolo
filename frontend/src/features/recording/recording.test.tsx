@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../../App'
 import { client } from '../../core/client'
@@ -9,6 +9,9 @@ import { FakeBackend, fakeDesktop } from '../../test/backend'
 import { toastStore } from '../../ui/feedback'
 import { noteStore } from '../notes/store'
 import { recordingStore } from './recording'
+import { loadWindows } from '../../test/windows'
+
+beforeAll(loadWindows)
 
 const running: Recording = {
   id: 'r1',

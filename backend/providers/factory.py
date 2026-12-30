@@ -1,48 +1,45 @@
-"""Builds the providers the settings ask for."""
+"""Builds the providers the settings ask for.
+
+Each one is imported only when it is chosen, because some bring large libraries along.
+"""
 
 from __future__ import annotations
 
-from typing import Any
+from importlib.util import find_spec
 
 from config.settings import Settings
-from providers import create_provider
 from providers.base import LLMProvider, STTProvider, TTSProvider
 
 
 def create_llm(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "ollama":
-        provider = create_provider("llm", "ollama", model=settings.ollama_model, base_url=settings.ollama_base_url)
-    elif settings.has_gemini_key():
-        provider = create_provider(
-            "llm",
-            "gemini_flash",
-            api_key=settings.gemini_api_key,
-            model=settings.gemini_model,
-            fallback_models=settings.gemini_models[1:],
-        )
-    else:
-        provider = create_provider("llm", "unconfigured")
-    return provider  # type: ignore[no-any-return]
+        from providers.llm.ollama import OllamaProvider
+
+        return OllamaProvider(settings.ollama_model, settings.ollama_base_url)
+    if settings.has_gemini_key():
+        from providers.llm.gemini_flash import GeminiFlashProvider
+
+        return GeminiFlashProvider(settings.gemini_api_key, settings.gemini_model, settings.gemini_models[1:])
+    from providers.llm.unconfigured import UnconfiguredLLM
+
+    return UnconfiguredLLM()
 
 
 def create_stt(settings: Settings) -> STTProvider:
-    options: dict[str, Any]
     if settings.stt_provider == "vosk":
-        options = {"model_path": str(settings.resolved_vosk_model_path)}
-    else:
-        options = {
-            "api_key": settings.gemini_api_key,
-            "models": settings.gemini_models,
-            "language": settings.language,
-        }
-    return create_provider("stt", settings.stt_provider, **options)  # type: ignore[no-any-return]
+        from providers.stt.vosk_provider import VoskSTT
+
+        return VoskSTT(model_path=str(settings.resolved_vosk_model_path))
+    from providers.stt.gemini_provider import GeminiSTT
+
+    return GeminiSTT(settings.gemini_api_key, settings.gemini_models, settings.language)
 
 
 def create_tts(settings: Settings) -> TTSProvider:
-    from providers import list_providers
+    if settings.tts_provider == "edge_tts" and find_spec("edge_tts") and find_spec("pygame"):
+        from providers.tts.edge_tts_provider import EdgeTTSProvider
 
-    if settings.tts_provider == "edge_tts" and "edge_tts" in list_providers("tts"):
-        return create_provider("tts", "edge_tts", voice=settings.edge_tts_voice)  # type: ignore[no-any-return]
-    return create_provider(  # type: ignore[no-any-return]
-        "tts", "windows", voice_id=settings.windows_voice, language=settings.language
-    )
+        return EdgeTTSProvider(settings.edge_tts_voice)
+    from providers.tts.windows_provider import WindowsTTS
+
+    return WindowsTTS(voice_id=settings.windows_voice, language=settings.language)

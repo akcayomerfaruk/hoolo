@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import copy
 import json
+import ssl
 from typing import Any
 
 import httpx
 
 from core.messages import msg
-from providers import register_provider
 from providers.base import LLMProvider, LLMResponse, ProviderError, ToolCall
+
+
+def local_client(base_url: str, timeout: httpx.Timeout) -> httpx.AsyncClient:
+    """Loading the certificates takes most of a second, and plain http on this computer needs none."""
+    verify: Any = True if base_url.startswith("https:") else ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    return httpx.AsyncClient(timeout=timeout, trust_env=False, verify=verify)
 
 
 def to_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
@@ -28,7 +34,6 @@ def to_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return converted
 
 
-@register_provider("llm", "ollama")
 class OllamaProvider(LLMProvider):
     name = "ollama"
     context_limit = 32_000
@@ -42,7 +47,7 @@ class OllamaProvider(LLMProvider):
         self.model = model
         self._url = f"{base_url.rstrip('/')}/api/chat"
         # Local models may need minutes for the first answer while they load.
-        self._client = client or httpx.AsyncClient(timeout=httpx.Timeout(300, connect=5), trust_env=False)
+        self._client = client or local_client(base_url, httpx.Timeout(300, connect=5))
 
     async def chat(
         self,

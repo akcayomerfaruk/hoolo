@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 
 from config.settings import Settings
@@ -602,6 +603,18 @@ def _apply_migrations(conn: sqlite3.Connection) -> None:
             if conn.in_transaction:
                 conn.rollback()
             raise
+
+
+def needs_migration(path: Path) -> bool:
+    """Whether opening this database is going to change its schema."""
+    if not path.exists():
+        return False
+    with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as connection:
+        try:
+            row = connection.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
+        except sqlite3.OperationalError:  # From before the versions were counted.
+            row = None
+    return row is None or row[0] < len(MIGRATIONS)
 
 
 def init_db(db_path: Path | None = None) -> None:

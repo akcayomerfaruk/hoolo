@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
-import ssl
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -14,6 +13,7 @@ from config.settings import CONFIG_DIR, LIVE_GEMINI_MODELS, Settings
 from core.messages import msg
 from core.secret_store import json_secret_available
 from core.spotify_auth import spotify_connection_snapshot
+from providers.llm.ollama import local_client
 from providers.tts.windows_provider import choose_voice, list_voices
 
 
@@ -47,11 +47,7 @@ async def look_for_ollama(settings: Settings) -> None:
     names: set[str] | None
     try:
         # Windows waits long for a closed local port; a running Ollama accepts at once.
-        # Ollama is plain http on this computer. Loading the certificates takes most of a second and
-        # would hold up every request, so none are loaded; https would be refused.
-        no_certificates = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        timeout = httpx.Timeout(2.0, connect=0.5)
-        async with httpx.AsyncClient(timeout=timeout, trust_env=False, verify=no_certificates) as client:
+        async with local_client(settings.ollama_base_url, httpx.Timeout(2.0, connect=0.5)) as client:
             response = await client.get(f"{settings.ollama_base_url.rstrip('/')}/api/tags")
             response.raise_for_status()
             data = response.json()

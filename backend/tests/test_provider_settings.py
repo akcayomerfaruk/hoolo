@@ -8,7 +8,6 @@ import httpx
 
 from config.provider_status import Readiness, build_provider_settings_snapshot, look_for_ollama
 from config.settings import Settings
-from providers import list_providers
 
 
 class ProviderPreferencePersistenceTests(unittest.TestCase):
@@ -152,11 +151,6 @@ class ProviderPreferencePersistenceTests(unittest.TestCase):
 
 
 class ProviderReadinessTests(unittest.IsolatedAsyncioTestCase):
-    async def test_unimplemented_providers_are_not_registered(self) -> None:
-        self.assertNotIn("gemini_live", list_providers("llm"))
-        self.assertNotIn("openai", list_providers("llm"))
-        self.assertNotIn("whisper", list_providers("stt"))
-
     async def test_snapshot_exposes_only_supported_choices_and_no_secret_value(self) -> None:
         settings = Settings(gemini_api_key="super-secret-value")
 

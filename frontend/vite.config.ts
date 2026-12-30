@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  // Files are read from the disk, so one larger file costs nothing.
+  // Meant for the web: here the list of cities is read from the disk, and only when it is needed.
   build: { chunkSizeWarningLimit: 1500 },
   plugins: [react()],
   test: {

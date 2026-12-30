@@ -9,7 +9,6 @@ from typing import Any
 
 from core.audio import pcm_to_wav, record_utterance
 from core.messages import msg
-from providers import register_provider
 from providers.base import ProviderError, STTNoInput, STTProvider
 from providers.gemini_errors import classify_gemini_error
 
@@ -23,7 +22,6 @@ _INSTRUCTION = (
 _LANGUAGE_NAMES = {"tr": "Turkish", "en": "English"}
 
 
-@register_provider("stt", "gemini")
 class GeminiSTT(STTProvider):
     name = "gemini"
 

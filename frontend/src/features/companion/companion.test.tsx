@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../../App'
 import { client } from '../../core/client'
@@ -13,6 +13,9 @@ import { settingsStore } from '../settings/store'
 import { mayAsk } from '../words/asking'
 import { loadCall } from './call'
 import { connectCompanion, earStore, forgetTaughtCall, teachCall } from './companion'
+import { loadWindows } from '../../test/windows'
+
+beforeAll(loadWindows)
 
 const microphone = vi.hoisted(() => ({
   listeners: [] as Array<(samples: Float32Array, rate: number) => void>,

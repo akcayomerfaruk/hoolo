@@ -10,8 +10,6 @@ from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-import requests
-
 from memory import research as research_store
 
 MAX_FEED_BYTES = 1_000_000
@@ -93,6 +91,8 @@ def _parse_feed(raw: bytes) -> list[FeedItem]:
 
 def _fetch_feed(source: dict[str, Any]) -> list[FeedItem]:
     # Sources are curated in migrations; HTTPS/no redirects stops private redirect targets.
+    import requests  # Only the news need it.
+
     response = requests.get(
         source["feed_url"],
         headers={"User-Agent": "Hoolo/1.0 research metadata"},

@@ -5,11 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from core.messages import msg
-from providers import register_provider
 from providers.base import LLMProvider, LLMResponse, ProviderError
 
 
-@register_provider("llm", "unconfigured")
 class UnconfiguredLLM(LLMProvider):
     name = "unconfigured"
 

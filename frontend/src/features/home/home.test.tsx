@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from '../../App'
 import { client } from '../../core/client'
@@ -12,6 +12,9 @@ import { mayAsk, noteAsked } from '../words/asking'
 import { dueWords } from '../words/review'
 import { skyIcon } from './sky'
 import { homeStore } from './store'
+import { loadWindows } from '../../test/windows'
+
+beforeAll(loadWindows)
 
 const IDLE: Focus = {
   phase: 'idle',

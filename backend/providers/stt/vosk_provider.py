@@ -12,13 +12,11 @@ from typing import Any
 
 from core.audio import SAMPLE_RATE, record_utterance
 from core.messages import msg
-from providers import register_provider
 from providers.base import ProviderError, STTNoInput, STTProvider
 
 logger = logging.getLogger(__name__)
 
 
-@register_provider("stt", "vosk")
 class VoskSTT(STTProvider):
     name = "vosk"
 

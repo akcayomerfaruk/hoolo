@@ -10,7 +10,6 @@ from google.genai import types
 
 from core.messages import msg
 from core.messages import text as localized
-from providers import register_provider
 from providers.base import LLMProvider, LLMResponse, ProviderError, ToolCall
 from providers.gemini_errors import classify_gemini_error
 
@@ -18,7 +17,6 @@ ATTEMPTS_PER_MODEL = 3
 RETRY_DELAY_SECONDS = 2.0
 
 
-@register_provider("llm", "gemini_flash")
 class GeminiFlashProvider(LLMProvider):
     name = "gemini_flash"
     context_limit = 1_000_000

@@ -5,9 +5,6 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from google import genai
-from google.genai import types
-
 import actions as tool_registry
 from config.settings import LIVE_GEMINI_MODELS, Settings
 from core.context_builder import ContextBuilder
@@ -83,6 +80,9 @@ def create_ephemeral_live_session(settings: Settings, model: str) -> dict[str, A
         raise ValueError(msg("ai.not_configured"))
     if model not in LIVE_GEMINI_MODELS:
         raise ValueError(text("Desteklenmeyen Gemini Live modeli.", "This Gemini Live model is not supported."))
+
+    from google import genai
+    from google.genai import types
 
     declarations = live_function_declarations()
     system_instruction = _system_instruction()

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { App } from '../../App'
 import { client } from '../../core/client'
@@ -7,6 +7,9 @@ import { navigate } from '../../core/route'
 import { FakeBackend, fakeDesktop } from '../../test/backend'
 import { toastStore } from '../../ui/feedback'
 import { controlStore } from './store'
+import { loadWindows } from '../../test/windows'
+
+beforeAll(loadWindows)
 
 const control = {
   id: 'c1',

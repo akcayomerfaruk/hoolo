@@ -17,13 +17,11 @@ import pygame
 
 from core.messages import msg
 from core.speech_text import speakable_text
-from providers import register_provider
 from providers.base import ProviderError, TTSProvider
 
 logger = logging.getLogger(__name__)
 
 
-@register_provider("tts", "edge_tts")
 class EdgeTTSProvider(TTSProvider):
     name = "edge_tts"
 

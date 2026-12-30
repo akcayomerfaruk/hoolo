@@ -5,6 +5,7 @@ from __future__ import annotations
 import secrets
 import threading
 import time
+from importlib.util import find_spec
 from typing import Any
 from urllib.parse import urlparse
 
@@ -12,19 +13,7 @@ from config.settings import CONFIG_DIR, Settings
 from core.messages import text
 from core.secret_store import json_secret_available, read_json_secret, write_json_secret
 
-try:
-    import spotipy
-    from spotipy.cache_handler import CacheHandler
-    from spotipy.oauth2 import SpotifyOAuth
-
-    SPOTIPY_AVAILABLE = True
-except ImportError:
-    spotipy = None
-    CacheHandler = object
-    SpotifyOAuth = None
-    SPOTIPY_AVAILABLE = False
-
-
+SPOTIPY_AVAILABLE = find_spec("spotipy") is not None
 SPOTIFY_SCOPES = "user-modify-playback-state user-read-playback-state"
 SPOTIFY_TOKEN_PATH = CONFIG_DIR / "spotify_token.json"
 SPOTIFY_TOKEN_SECRET = "spotify-oauth-token"  # noqa: S105 - the name of the vault entry
@@ -32,24 +21,6 @@ SPOTIFY_REDIRECT_URI = "http://127.0.0.1:8555/spotify/callback"
 MAX_PENDING_STATES = 32
 _pending_states: dict[str, float] = {}
 _pending_states_lock = threading.Lock()
-
-
-class CredentialCacheHandler(CacheHandler):
-    def get_cached_token(self) -> dict[str, Any] | None:
-        return read_json_secret(SPOTIFY_TOKEN_SECRET, SPOTIFY_TOKEN_PATH)
-
-    def save_token_to_cache(self, token_info: Any) -> None:
-        if not isinstance(token_info, dict):
-            raise ValueError("Spotify token yanıtı nesne olmalı.")
-        write_json_secret(SPOTIFY_TOKEN_SECRET, token_info)
-
-
-def _cache_handler() -> Any:
-    if not SPOTIPY_AVAILABLE:
-        raise RuntimeError(
-            text("Spotify desteği için spotipy paketi kurulu değil.", "Spotify is not part of this version.")
-        )
-    return CredentialCacheHandler()
 
 
 def _oauth(settings: Settings, *, show_dialog: bool = False) -> Any:
@@ -60,7 +31,7 @@ def _oauth(settings: Settings, *, show_dialog: bool = False) -> Any:
                 "The Spotify Client ID and Client Secret are not set.",
             )
         )
-    if SpotifyOAuth is None:
+    if not SPOTIPY_AVAILABLE:
         raise RuntimeError(
             text("Spotify desteği için spotipy paketi kurulu değil.", "Spotify is not part of this version.")
         )
@@ -71,12 +42,25 @@ def _oauth(settings: Settings, *, show_dialog: bool = False) -> Any:
                 f"The Spotify redirect address must be exactly {SPOTIFY_REDIRECT_URI}.",
             )
         )
+    # Loaded only when it is needed: the library is large and most people start Hoolo without it.
+    from spotipy.cache_handler import CacheHandler
+    from spotipy.oauth2 import SpotifyOAuth
+
+    class WindowsVault(CacheHandler):
+        def get_cached_token(self) -> dict[str, Any] | None:
+            return read_json_secret(SPOTIFY_TOKEN_SECRET, SPOTIFY_TOKEN_PATH)
+
+        def save_token_to_cache(self, token_info: Any) -> None:
+            if not isinstance(token_info, dict):
+                raise ValueError("Spotify token yanıtı nesne olmalı.")
+            write_json_secret(SPOTIFY_TOKEN_SECRET, token_info)
+
     return SpotifyOAuth(
         client_id=settings.spotify_client_id,
         client_secret=settings.spotify_client_secret,
         redirect_uri=settings.spotify_redirect_uri,
         scope=SPOTIFY_SCOPES,
-        cache_handler=_cache_handler(),
+        cache_handler=WindowsVault(),
         open_browser=False,
         show_dialog=show_dialog,
     )
@@ -148,11 +132,10 @@ def complete_spotify_authorization(settings: Settings, *, code: str, state: str)
 
 
 def create_spotify_client(settings: Settings) -> Any:
-    if spotipy is None:
-        raise RuntimeError(
-            text("Spotify desteği için spotipy paketi kurulu değil.", "Spotify is not part of this version.")
-        )
-    return spotipy.Spotify(auth_manager=_oauth(settings))
+    oauth = _oauth(settings)
+    import spotipy
+
+    return spotipy.Spotify(auth_manager=oauth)
 
 
 def cancel_spotify_authorization(state: str | None) -> None:

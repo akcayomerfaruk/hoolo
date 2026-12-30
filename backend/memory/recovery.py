@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
-from contextlib import closing
+from contextlib import closing, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -91,6 +91,9 @@ def create_verified_backup(path: Path, backup_dir: Path | None = None, keep: int
     destination_dir.mkdir(parents=True, exist_ok=True)
     destination = destination_dir / f"hoolo-{_timestamp()}.db"
     temporary = destination.with_suffix(".tmp")
+    for unfinished in destination_dir.glob("hoolo-*.tmp"):  # Hoolo was closed by force during a backup.
+        with suppress(OSError):
+            unfinished.unlink()
 
     try:
         with closing(sqlite3.connect(path, timeout=10)) as source, closing(sqlite3.connect(temporary)) as target:

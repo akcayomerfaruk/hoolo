@@ -26,7 +26,7 @@ from core.bus import bus
 from core.logging_config import configure_logging
 from core.messages import msg, set_language
 from core.runtime_paths import log_root
-from memory.db import init_db
+from memory.db import init_db, needs_migration
 from memory.maintenance import apply_pending
 from memory.recovery import create_verified_backup, prepare_database
 
@@ -41,6 +41,22 @@ def server_port() -> int:
     return int(raw) if raw.isdigit() and 1024 <= int(raw) <= 65535 else DEFAULT_PORT
 
 
+def back_up(path: Path) -> None:
+    logger.info("Başlangıç yedeği: %s", create_verified_backup(path))
+
+
+def back_up_in_background(path: Path) -> None:
+    """Copying takes longer the more there is to keep, and nobody should wait for it."""
+
+    def run() -> None:
+        try:
+            back_up(path)
+        except Exception:
+            logger.exception("Başlangıç yedeği alınamadı.")
+
+    threading.Thread(target=run, name="HooloBackup").start()
+
+
 def prepare_storage(settings: Settings) -> None:
     applied = apply_pending(CONFIG_DIR, settings.db_path, ENV_PATH)
     if applied:
@@ -52,10 +68,13 @@ def prepare_storage(settings: Settings) -> None:
             recovery.restored_from,
             recovery.quarantined_to,
         )
-    # Before the schema changes, so an update can always be taken back.
-    if settings.db_path.exists():
-        logger.info("Başlangıç yedeği: %s", create_verified_backup(settings.db_path))
+    changing = needs_migration(settings.db_path)
+    existing = settings.db_path.exists()
+    if changing:  # An update can always be taken back.
+        back_up(settings.db_path)
     init_db(settings.db_path)
+    if existing and not changing:
+        back_up_in_background(settings.db_path)
 
 
 def run_agent(agent: HooloAgent, loop: asyncio.AbstractEventLoop) -> None:

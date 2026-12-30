@@ -13,7 +13,7 @@ class LiveSessionProvisionTests(unittest.TestCase):
         settings = Settings(gemini_api_key="permanent-secret")
 
         with (
-            patch("core.live_session.genai.Client", return_value=client) as client_factory,
+            patch("google.genai.Client", return_value=client) as client_factory,
             patch("core.live_session.live_function_declarations", return_value=[]),
             patch("core.live_session._system_instruction", return_value="Hoolo live instruction"),
         ):
