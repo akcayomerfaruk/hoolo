@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
@@ -31,6 +32,9 @@ class LLMResponse:
     @property
     def has_tool_calls(self) -> bool:
         return bool(self.tool_calls)
+
+
+OnText = Callable[[str], None]
 
 
 class ProviderError(RuntimeError):
@@ -62,6 +66,7 @@ class LLMProvider(ABC):
         system_prompt: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text: OnText | None = None,
     ) -> LLMResponse:
         """
         Bir tur konuşma yap.
@@ -70,6 +75,7 @@ class LLMProvider(ABC):
             system_prompt: Sistem talimatları.
             messages: [{"role": "user"|"assistant", "content": str}]
             tools: Gemini uyumlu JSON şema listesi.
+            on_text: Yanıt yazıldıkça, o ana kadarki metnin tamamıyla çağrılır.
 
         Returns:
             LLMResponse — metin yanıtı ve/veya tool call listesi.

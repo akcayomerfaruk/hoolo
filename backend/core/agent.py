@@ -226,7 +226,7 @@ class HooloAgent:
                 if not messages:
                     return False
                 session = self._new_session(session_id)
-                session.restore(messages)
+                session.history.restore(messages)
                 await self._close_current_session()
                 sessions.reopen_session(session_id)
                 self._session = session

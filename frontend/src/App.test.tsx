@@ -55,6 +55,26 @@ describe('conversation', () => {
     expect(screen.queryByRole('status', { name: 'Hoolo düşünüyor' })).not.toBeInTheDocument()
   })
 
+  it('shows an answer while it is written and keeps it when it is stopped', async () => {
+    await openHoolo()
+    await screen.findByText('Bugün ne yapalım?')
+    write('Say')
+    await screen.findByText('Say')
+    act(() => backend.emit('agent.state_changed', { state: 'THINKING' }))
+    act(() => backend.emit('message.partial', { content: 'Bir', session_id: 1 }))
+    expect(await screen.findByText('Bir')).toBeVisible()
+    act(() => backend.emit('message.partial', { content: 'Başka sohbet', session_id: 99 }))
+    act(() => backend.emit('message.partial', { content: 'Bir iki', session_id: 1 }))
+    expect(await screen.findByText('Bir iki')).toBeVisible()
+    expect(screen.queryByText('Başka sohbet')).not.toBeInTheDocument()
+    act(() => {
+      backend.emit('message.assistant', { content: 'Bir iki', session_id: 1, interrupted: true })
+      backend.emit('agent.state_changed', { state: 'PAUSED' })
+    })
+    expect(screen.getAllByText('Bir iki')).toHaveLength(1)
+    expect(chatStore.get().partial).toBe('')
+  })
+
   it('continues an earlier conversation when the user writes in it', async () => {
     await openHoolo()
     fireEvent.click(await screen.findByText('Kapadokya'))

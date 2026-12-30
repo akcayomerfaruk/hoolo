@@ -1,4 +1,12 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import { navigate } from '../../core/route'
 import { formatTime, t, toolName } from '../../i18n'
@@ -12,6 +20,7 @@ import { MyFigure } from '../companion/MyFigure'
 import { settingsStore } from '../settings/store'
 import { greeting } from './greeting'
 import { Markdown } from './Markdown'
+import { Thinking } from './Thinking'
 import { chatStore } from './store'
 import type { ChatMessage } from './store'
 
@@ -62,7 +71,7 @@ const Message = memo(function Message({ message }: { message: ChatMessage }) {
   }
   return (
     <article
-      className={`message message-${message.sender}`}
+      className={`message message-${message.sender} ${message.written ? 'message-written' : ''}`}
       aria-label={message.sender === 'user' ? t('chat.you') : 'Hoolo'}
     >
       {message.sender === 'hoolo' && <MyFigure />}
@@ -83,6 +92,32 @@ const Message = memo(function Message({ message }: { message: ChatMessage }) {
     </article>
   )
 })
+
+/** The answer while it is written. Only this part is drawn again with every new word. */
+function PartialAnswer({ onGrow }: { onGrow: () => void }) {
+  const { partial, agentState } = chatStore.useFields('partial', 'agentState')
+  const viewingActive = chatStore.use(
+    (state) => state.temporary || state.selectedId === state.activeId,
+  )
+  // On a slow computer typing and scrolling go first.
+  const text = useDeferredValue(partial)
+  useLayoutEffect(() => onGrow(), [text, onGrow])
+  if (agentState !== 'THINKING') return null
+  return (
+    <>
+      {partial && viewingActive && (
+        // Read out once when it is complete, not with every word.
+        <article className="message message-hoolo" aria-label="Hoolo" aria-live="off">
+          <MyFigure />
+          <div className="message-bubble">
+            <Markdown content={text} />
+          </div>
+        </article>
+      )}
+      <Thinking />
+    </>
+  )
+}
 
 function Welcome() {
   const temporary = chatStore.use((state) => state.temporary)
@@ -155,6 +190,10 @@ export function MessageList() {
     setBehind(false)
   }
 
+  const follow = useCallback(() => {
+    if (following.current) list.current?.scrollTo?.({ top: list.current.scrollHeight })
+  }, [])
+
   useEffect(() => {
     following.current = true
   }, [selectedId])
@@ -185,13 +224,7 @@ export function MessageList() {
         ) : (
           messages.map((message) => <Message key={message.id} message={message} />)
         )}
-        {agentState === 'THINKING' && !loading && (
-          <div className="thinking" role="status" aria-label={t('chat.thinking')}>
-            <i />
-            <i />
-            <i />
-          </div>
-        )}
+        {!loading && <PartialAnswer onGrow={follow} />}
       </div>
       {behind && (
         <Button className="jump-to-latest" icon="down" onClick={() => jump('smooth')}>

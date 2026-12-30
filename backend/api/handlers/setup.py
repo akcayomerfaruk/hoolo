@@ -39,6 +39,7 @@ class GeneralUpdate(Request):
     speaking_style: Literal["friendly", "formal", "playful"] | None = None
     ollama_model: Annotated[str, Field(max_length=100)] | None = None
     ollama_base_url: Annotated[str, Field(max_length=200)] | None = None
+    ollama_context: int | None = None
     windows_voice: Annotated[str, Field(max_length=300)] | None = None
     onboarding_completed: bool | None = None
     clipboard_history_enabled: bool | None = None
@@ -74,6 +75,7 @@ def general_payload(settings: Settings) -> dict[str, Any]:
         "default_coordinates": settings.default_coordinates,
         "ollama_model": settings.ollama_model,
         "ollama_base_url": settings.ollama_base_url,
+        "ollama_context": settings.ollama_context,
         "windows_voice": settings.windows_voice,
         "onboarding_completed": settings.onboarding_completed,
         "clipboard_history_enabled": settings.clipboard_history_enabled,

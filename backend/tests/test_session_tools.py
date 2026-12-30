@@ -29,6 +29,8 @@ class FakeTTS:
 
 
 class FakeContextBuilder:
+    context_limit = 4096
+
     def build_system_prompt(self) -> str:
         return "system"
 

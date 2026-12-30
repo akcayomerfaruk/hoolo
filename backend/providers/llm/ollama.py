@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 from core.messages import msg
-from providers.base import LLMProvider, LLMResponse, ProviderError, ToolCall
+from providers.base import LLMProvider, LLMResponse, OnText, ProviderError, ToolCall
 
 
 def local_client(base_url: str, timeout: httpx.Timeout) -> httpx.AsyncClient:
@@ -36,14 +36,15 @@ def to_json_schema(schema: dict[str, Any]) -> dict[str, Any]:
 
 class OllamaProvider(LLMProvider):
     name = "ollama"
-    context_limit = 32_000
 
     def __init__(
         self,
         model: str = "llama3.2",
         base_url: str = "http://localhost:11434",
+        context: int = 16_384,
         client: httpx.AsyncClient | None = None,
     ) -> None:
+        self.context_limit = context
         self.model = model
         self._url = f"{base_url.rstrip('/')}/api/chat"
         # Local models may need minutes for the first answer while they load.
@@ -54,6 +55,7 @@ class OllamaProvider(LLMProvider):
         system_prompt: str,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text: OnText | None = None,
     ) -> LLMResponse:
         conversation = [{"role": "system", "content": system_prompt}] if system_prompt else []
         conversation += [
@@ -63,7 +65,9 @@ class OllamaProvider(LLMProvider):
             }
             for item in messages
         ]
-        payload: dict[str, Any] = {"model": self.model, "messages": conversation, "stream": False}
+        payload: dict[str, Any] = {"model": self.model, "messages": conversation, "stream": True}
+        # Left alone, Ollama keeps so little in mind that the tools alone would fill it.
+        payload["options"] = {"num_ctx": self.context_limit}
         if tools:
             payload["tools"] = [
                 {
@@ -76,35 +80,46 @@ class OllamaProvider(LLMProvider):
                 }
                 for schema in tools
             ]
-        data = await self._post(payload)
-        message = data.get("message") or {}
-        input_tokens = int(data.get("prompt_eval_count") or 0)
-        output_tokens = int(data.get("eval_count") or 0)
-        return LLMResponse(
-            text=str(message.get("content") or ""),
-            tool_calls=[_tool_call(index, call) for index, call in enumerate(message.get("tool_calls") or [])],
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            total_tokens=input_tokens + output_tokens,
-        )
+        return await self._stream(payload, on_text or (lambda written: None))
 
-    async def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
+    async def _stream(self, payload: dict[str, Any], on_text: OnText) -> LLMResponse:
+        answer = LLMResponse(text="")
         try:
-            response = await self._client.post(self._url, json=payload)
-            if response.status_code == 404:
-                raise ProviderError(msg("provider.ollama.no_model", model=self.model), code="model_not_found")
-            if response.status_code == 400 and "does not support tools" in response.text and "tools" in payload:
-                return await self._post({key: value for key, value in payload.items() if key != "tools"})
-            response.raise_for_status()
-            data = response.json()
+            async with self._client.stream("POST", self._url, json=payload) as response:
+                if response.status_code == 404:
+                    raise ProviderError(msg("provider.ollama.no_model", model=self.model), code="model_not_found")
+                if response.status_code == 400 and "tools" in payload:
+                    await response.aread()
+                    if "does not support tools" in response.text:
+                        without_tools = {key: value for key, value in payload.items() if key != "tools"}
+                        return await self._stream(without_tools, on_text)
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if line.strip():
+                        _add(answer, json.loads(line), on_text)
         except httpx.TimeoutException as exc:
             raise ProviderError(msg("ai.local_timeout"), code="service_unavailable", retryable=True) from exc
         except (httpx.HTTPError, ValueError) as exc:
             raise ProviderError(msg("provider.ollama.offline"), code="service_unavailable", retryable=True) from exc
-        return data if isinstance(data, dict) else {}
+        return answer
 
     async def close(self) -> None:
         await self._client.aclose()
+
+
+def _add(answer: LLMResponse, chunk: Any, on_text: OnText) -> None:
+    if not isinstance(chunk, dict) or chunk.get("error"):
+        raise ValueError("Ollama stopped in the middle of the answer")
+    message = chunk.get("message") or {}
+    if message.get("content"):
+        answer.text += str(message["content"])
+        on_text(answer.text)
+    for call in message.get("tool_calls") or []:
+        answer.tool_calls.append(_tool_call(len(answer.tool_calls), call))
+    # Only the last chunk counts the tokens.
+    answer.input_tokens = int(chunk.get("prompt_eval_count") or 0)
+    answer.output_tokens = int(chunk.get("eval_count") or 0)
+    answer.total_tokens = answer.input_tokens + answer.output_tokens
 
 
 def _tool_call(index: int, call: dict[str, Any]) -> ToolCall:

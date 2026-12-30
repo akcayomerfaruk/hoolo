@@ -8,6 +8,7 @@ import { Icon } from '../../ui/Icon'
 import type { IconName } from '../../ui/Icon'
 import { Markdown } from '../chat/Markdown'
 import { chatStore, sendMessage } from '../chat/store'
+import { Thinking } from '../chat/Thinking'
 import { MyFigure } from '../companion/MyFigure'
 
 const IDEAS: Array<[IconName, MessageKey]> = [
@@ -18,7 +19,7 @@ const IDEAS: Array<[IconName, MessageKey]> = [
 
 /** A small window over everything else: ask, read, press Escape. */
 export function QuickWindow() {
-  const { messages, agentState } = chatStore.useFields('messages', 'agentState')
+  const { messages, partial, agentState } = chatStore.useFields('messages', 'partial', 'agentState')
   const online = client.status.use((state) => state.value === 'online')
   const [text, setText] = useState('')
   /** Only what happened since the window was opened is shown. */
@@ -80,11 +81,14 @@ export function QuickWindow() {
           </div>
         ))}
         {agentState === 'THINKING' && (
-          <div className="thinking" role="status" aria-label={t('chat.thinking')}>
-            <i />
-            <i />
-            <i />
-          </div>
+          <>
+            {partial && (
+              <div aria-live="off">
+                <Markdown content={partial} />
+              </div>
+            )}
+            <Thinking />
+          </>
         )}
         {answers.length > 0 && agentState !== 'THINKING' && (
           <Button variant="quiet" onClick={() => window.hooloDesktop?.showMain('chat')}>

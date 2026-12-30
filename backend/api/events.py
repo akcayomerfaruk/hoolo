@@ -18,6 +18,7 @@ FORWARDED_EVENTS = (
     "conversation.temporary.succeeded",
     "conversation.temporary.failed",
     "conversation.session.changed",
+    "message.partial",
     "message.assistant",
     "message.system",
     "gemini.model.active",

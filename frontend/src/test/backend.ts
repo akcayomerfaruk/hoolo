@@ -23,6 +23,7 @@ export const general: GeneralSettings = {
   default_country: 'TR',
   default_coordinates: '41.01,28.95',
   ollama_model: 'llama3.2',
+  ollama_context: 16384,
   ollama_base_url: 'http://127.0.0.1:11434',
   windows_voice: '',
   onboarding_completed: true,

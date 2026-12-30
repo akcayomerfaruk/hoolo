@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from config.settings import Settings
 from core.agent import HooloAgent
+from core.history import History
 
 
 class ClosableLLM:
@@ -170,8 +171,9 @@ class NewConversationTests(unittest.IsolatedAsyncioTestCase):
         agent._tts = SimpleNamespace()  # type: ignore[assignment]
         agent._context_builder = SimpleNamespace()  # type: ignore[assignment]
         agent._voice = SimpleNamespace(publish_state=Mock())  # type: ignore[assignment]
-        old_messages = [{"role": "user", "content": "eski gizli bağlam"}]
-        agent._session = SimpleNamespace(session_id=41, _messages=old_messages)  # type: ignore[assignment]
+        old_history = History()
+        old_history.ask("eski gizli bağlam", 1000)
+        agent._session = SimpleNamespace(session_id=41, history=old_history)  # type: ignore[assignment]
         lifecycle: list[str] = []
 
         def end_session(session_id: int) -> None:
@@ -202,8 +204,7 @@ class NewConversationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(new_session_id, 42)
         self.assertIsNotNone(agent._session)
         self.assertEqual(agent._session.session_id, 42)
-        self.assertEqual(agent._session._messages, [])
-        self.assertNotIn(old_messages[0], agent._session._messages)
+        self.assertEqual(agent._session.history.messages, [])
 
     async def test_new_session_creation_failure_keeps_current_conversation_active(self) -> None:
         agent = HooloAgent(Settings())
@@ -211,7 +212,7 @@ class NewConversationTests(unittest.IsolatedAsyncioTestCase):
         agent._tts = SimpleNamespace()  # type: ignore[assignment]
         agent._context_builder = SimpleNamespace()  # type: ignore[assignment]
         agent._voice = SimpleNamespace(publish_state=Mock())  # type: ignore[assignment]
-        old_session = SimpleNamespace(session_id=41, _messages=[{"role": "user", "content": "koru"}])
+        old_session = SimpleNamespace(session_id=41)
         agent._session = old_session  # type: ignore[assignment]
 
         with (

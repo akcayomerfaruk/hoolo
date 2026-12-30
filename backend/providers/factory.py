@@ -15,7 +15,7 @@ def create_llm(settings: Settings) -> LLMProvider:
     if settings.llm_provider == "ollama":
         from providers.llm.ollama import OllamaProvider
 
-        return OllamaProvider(settings.ollama_model, settings.ollama_base_url)
+        return OllamaProvider(settings.ollama_model, settings.ollama_base_url, settings.ollama_context)
     if settings.has_gemini_key():
         from providers.llm.gemini_flash import GeminiFlashProvider
 

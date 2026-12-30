@@ -34,13 +34,14 @@ class ContextBuilder:
 
     def build_system_prompt(self) -> str:
         blocks = (
-            _current_time(),
+            PROMPT_FILE.read_text(encoding="utf-8"),
+            f"[KONUŞMA TARZI]\n{STYLES.get(self.style, STYLES['friendly'])}",
             facts.get_hot_facts(min_priority=4, token_limit=int(self.context_limit * _FACTS_SHARE)),
             sessions.format_summaries_for_prompt(
                 sessions.get_recent_summaries(n=2), token_limit=int(self.context_limit * _SUMMARIES_SHARE)
             ),
-            PROMPT_FILE.read_text(encoding="utf-8"),
-            f"[KONUŞMA TARZI]\n{STYLES.get(self.style, STYLES['friendly'])}",
+            # Last, because a local model reads everything after the first change again.
+            _current_time(),
         )
         return "\n\n".join(block.strip() for block in blocks if block.strip())
 

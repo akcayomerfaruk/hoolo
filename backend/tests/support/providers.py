@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Iterable
 
-from providers.base import LLMProvider, LLMResponse, STTProvider, TTSProvider
+from providers.base import LLMProvider, LLMResponse, OnText, STTProvider, TTSProvider
 
 
 class ScriptedLLM(LLMProvider):
@@ -14,7 +14,9 @@ class ScriptedLLM(LLMProvider):
         self.responses = deque(responses)
         self.requests: list[dict] = []
 
-    async def chat(self, system_prompt: str, messages: list[dict], tools: list[dict]) -> LLMResponse:
+    async def chat(
+        self, system_prompt: str, messages: list[dict], tools: list[dict], on_text: OnText | None = None
+    ) -> LLMResponse:
         self.requests.append({"system_prompt": system_prompt, "messages": list(messages), "tools": list(tools)})
         if not self.responses:
             raise AssertionError("ScriptedLLM için yanıt kalmadı.")

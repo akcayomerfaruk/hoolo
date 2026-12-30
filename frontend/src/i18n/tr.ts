@@ -466,6 +466,10 @@ export const tr = {
   'ai.ollama_about':
     'Ollama ile internetsiz çalışır, mesajların dışarı çıkmaz. Güçlü bir bilgisayar ister.',
   'ai.ollama_check': 'Denetle ve kullan',
+  'ai.ollama_context': 'Aklında tutabildiği yazı',
+  'ai.ollama_context_hint':
+    'Artırırsan uzun sohbetleri ve belgeleri hatırlar ama daha çok bellek kullanır ve yavaşlar.',
+  'ai.ollama_context_size': '{count} bin token',
   'ai.ollama_get': 'Ollama’yı indir',
   'ai.ollama_hint': 'Ollama’da göründüğü gibi yaz.',
   'ai.ollama_model': 'İndirdiğin modelin adını yaz',

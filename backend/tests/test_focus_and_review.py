@@ -156,7 +156,7 @@ def test_every_general_setting_can_be_changed_and_read_back() -> None:
 
 def test_the_chosen_style_is_part_of_every_conversation(isolated_db: Path) -> None:
     for style, words_of_it in STYLES.items():
-        assert ContextBuilder(style=style).build_system_prompt().endswith(words_of_it)
+        assert ContextBuilder(style=style).build_system_prompt().count(words_of_it) == 1
     assert STYLES["friendly"] in ContextBuilder(style="rude").build_system_prompt()
     assert Settings(speaking_style="rude").speaking_style == "friendly"
     assert set(STYLES) == {"friendly", "formal", "playful"}

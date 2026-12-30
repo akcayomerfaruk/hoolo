@@ -1,25 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { DragEvent, PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { DragEvent } from 'react'
 
 import { client } from '../../core/client'
-import { t } from '../../i18n'
-import type { MessageKey } from '../../i18n'
 import type { Word } from '../../core/types'
-import { Button, IconButton } from '../../ui/controls'
-import { Icon } from '../../ui/Icon'
+import { t } from '../../i18n'
+import { IconButton } from '../../ui/controls'
 import { showError } from '../../ui/feedback'
-import { respond, toolStore } from '../approvals/store'
-import { Markdown } from '../chat/Markdown'
-import {
-  addDocuments,
-  attachPointed,
-  cancelDictation,
-  chatStore,
-  finishDictation,
-  removeDocument,
-  sendMessage,
-  startDictation,
-} from '../chat/store'
+import { Icon } from '../../ui/Icon'
+import { toolStore } from '../approvals/store'
+import { addDocuments, attachPointed, chatStore, sendMessage, startDictation } from '../chat/store'
 import { controlStore } from '../control/store'
 import { focusStore } from '../focus/store'
 import { useRemaining } from '../focus/useRemaining'
@@ -30,12 +19,15 @@ import { Question } from '../words/Question'
 import { dueWords } from '../words/review'
 import { reviewWord } from '../words/store'
 import type { CompanionState } from './companion'
-import { Figure } from './Figure'
-import type { Mood } from './Figure'
+import { isTalking, MOOD_TEXTS, moodOf, RESTING, useDragging } from './pet'
+import type { Pointed } from './pet'
+import { PetAnswers, PetApproval } from './PetAnswers'
+import { PetFigure } from './PetFigure'
+import { PetAttachments, PetSuggestions } from './PetSuggestions'
+import { PetWrite } from './PetWrite'
 import { WritingPanel } from './WritingPanel'
 import type { TakenText } from './WritingPanel'
 
-const DRAG_FROM = 4
 const HAPPY_MS = 2_500
 /** After a spoken conversation the answer stays readable for a while. */
 const CLOSE_AFTER_MS = 12_000
@@ -46,92 +38,6 @@ const READ_MS = 700
 const KEEP_OPEN_MS = 1_500
 /** A word nobody answers goes away again. */
 const QUESTION_MS = 90_000
-
-const RESTING: CompanionState = {
-  state: 'IDLE',
-  muted: false,
-  error: null,
-  looking: false,
-  ear: false,
-  recording: false,
-  controlling: false,
-}
-
-const LIVE_MOODS: Partial<Record<CompanionState['state'], Mood>> = {
-  LISTENING: 'listening',
-  INTERRUPTED: 'listening',
-  RESPONDING: 'speaking',
-  CONNECTING: 'thinking',
-  RECONNECTING: 'thinking',
-  TOOL_RUNNING: 'thinking',
-  ERROR: 'sad',
-}
-
-const MOOD_TEXTS: Record<Mood, MessageKey> = {
-  idle: 'pet.idle',
-  listening: 'pet.listening',
-  thinking: 'chat.thinking',
-  speaking: 'live.responding',
-  asking: 'pet.asking',
-  happy: 'pet.saved',
-  sad: 'live.error',
-}
-
-type Pointed = { id: string | null; term: string; sentence: string; source: string }
-
-/** Hold and move, or press. The window itself is moved by the desktop shell. */
-function useDragging(onPress: (times: number) => void) {
-  const start = useRef<{ x: number; y: number } | null>(null)
-  const moved = useRef(false)
-  return {
-    onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      if (event.button !== 0) return
-      event.currentTarget.setPointerCapture?.(event.pointerId)
-      start.current = { x: event.screenX, y: event.screenY }
-      moved.current = false
-    },
-    onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      if (!start.current) return
-      if (!moved.current) {
-        if (
-          Math.hypot(event.screenX - start.current.x, event.screenY - start.current.y) < DRAG_FROM
-        )
-          return
-        moved.current = true
-        window.hooloDesktop?.movePet('start')
-      }
-      window.hooloDesktop?.movePet('move')
-    },
-    onPointerUp: () => {
-      if (start.current && moved.current) window.hooloDesktop?.movePet('end')
-      start.current = null
-    },
-    onClick: (event: { detail: number }) => {
-      if (!moved.current) onPress(event.detail)
-      moved.current = false
-    },
-  }
-}
-
-function Approval() {
-  const approval = toolStore.use((state) => state.approval)
-  if (!approval) return null
-  return (
-    <section className="pet-approval" role="alertdialog" aria-label={t('approval.title')}>
-      <strong>{t('approval.title')}</strong>
-      <p>{approval.summary}</p>
-      <div className="button-row">
-        <Button onClick={() => void respond(false)}>{t('approval.deny')}</Button>
-        <Button
-          variant={approval.risk === 'delete' ? 'danger' : 'primary'}
-          onClick={() => void respond(true)}
-        >
-          {t('approval.allow')}
-        </Button>
-      </div>
-    </section>
-  )
-}
 
 /** The companion in the corner: a figure that shows what Hoolo is doing, and a small panel to ask. */
 export function PetWindow() {
@@ -148,10 +54,9 @@ export function PetWindow() {
   const [question, setQuestion] = useState<Word | null>(null)
   /** Only what happened since the panel was opened is shown. */
   const [firstShown, setFirstShown] = useState(Number.POSITIVE_INFINITY)
-  const { messages, agentState, attachments, dictation } = chatStore.useFields(
+  const { messages, agentState, dictation } = chatStore.useFields(
     'messages',
     'agentState',
-    'attachments',
     'dictation',
   )
   const approval = toolStore.use((state) => state.approval)
@@ -160,29 +65,23 @@ export function PetWindow() {
   const desktop = settingsStore.use((state) => state.desktop)
   const online = client.status.use((state) => state.value === 'online')
   const input = useRef<HTMLInputElement>(null)
-  const answers = useRef<HTMLDivElement>(null)
   const latest = useRef({ open: false, talking: false })
   const openedAt = useRef(0)
 
-  const talking = live.state !== 'IDLE' && live.state !== 'ERROR'
+  const talking = isTalking(live)
   latest.current = { open: layout.open, talking }
   const busy = agentState === 'THINKING'
-  const shown = messages.slice(firstShown).filter((message) => message.sender !== 'tool')
-  const mood: Mood = approval
-    ? 'asking'
-    : happy
-      ? 'happy'
-      : talking
-        ? (LIVE_MOODS[live.state] ?? 'listening')
-        : dictation !== 'off'
-          ? 'listening'
-          : busy || control
-            ? 'thinking'
-            : agentState === 'SPEAKING'
-              ? 'speaking'
-              : live.state === 'ERROR'
-                ? 'sad'
-                : 'idle'
+  const shown = useMemo(
+    () => messages.slice(firstShown).filter((message) => message.sender !== 'tool'),
+    [messages, firstShown],
+  )
+  const mood = moodOf(live, {
+    asking: approval !== null,
+    happy,
+    listening: dictation !== 'off',
+    working: busy || control !== null,
+    speaking: agentState === 'SPEAKING',
+  })
 
   const open = useCallback((focus: boolean, small = false) => {
     if (!latest.current.open) setFirstShown(chatStore.get().messages.length)
@@ -307,10 +206,6 @@ export function PetWindow() {
     return () => clearTimeout(timer)
   }, [close, question])
 
-  useEffect(() => {
-    answers.current?.scrollTo({ top: answers.current.scrollHeight })
-  }, [shown.length, busy, approval])
-
   // The end of a spoken conversation: leave the screen to the user's own program again.
   const wasTalking = useRef(false)
   useEffect(() => {
@@ -382,8 +277,7 @@ export function PetWindow() {
         : mood === 'idle'
           ? resting
           : t(MOOD_TEXTS[mood])
-  const wasAnswered = pointed && !busy && shown.some((message) => message.sender === 'hoolo')
-  const waitsForQuestion = attachments.some((item) => item.key.startsWith('pointed'))
+  const wasAnswered = Boolean(pointed) && shown.some((message) => message.sender === 'hoolo')
 
   return (
     <main
@@ -419,184 +313,50 @@ export function PetWindow() {
           )}
           {question ? (
             <div className="pet-question">
-              <Approval />
+              <PetApproval />
               <Question key={question.id} word={question} onAnswer={answer} />
             </div>
           ) : taken ? (
             <>
-              <Approval />
+              <PetApproval />
               <WritingPanel key={taken.id} taken={taken} />
             </>
           ) : (
             <>
-              <div className="pet-answers" ref={answers} aria-live="polite">
-                {shown.length === 0 && !approval && (
-                  <p className="hint">{t(talking ? 'pet.hint_talking' : 'pet.hint')}</p>
-                )}
-                {shown.map((message) => (
-                  <div key={message.id} className={`pet-message pet-message-${message.sender}`}>
-                    {message.sender === 'user' ? message.text : <Markdown content={message.text} />}
-                  </div>
-                ))}
-                {busy && (
-                  <div className="thinking" role="status" aria-label={t('chat.thinking')}>
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                )}
-                <Approval />
-              </div>
-              {attachments.length > 0 && (
-                <ul className="pet-chips">
-                  {attachments.map((item) => (
-                    <li key={item.key}>
-                      <span title={item.key.startsWith('pointed') ? pointed?.sentence : undefined}>
-                        {item.name}
-                      </span>
-                      <IconButton
-                        icon="close"
-                        label={t('common.remove')}
-                        onClick={() => removeDocument(item)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!talking && !busy && (waitsForQuestion || wasAnswered) && (
-                <div className="pet-suggestions">
-                  {waitsForQuestion ? (
-                    <>
-                      <Button onClick={() => void ask(t('pet.ask_meaning'))}>
-                        {t('pet.meaning')}
-                      </Button>
-                      <Button onClick={() => void ask(t('pet.ask_translation'))}>
-                        {t('pet.translate')}
-                      </Button>
-                      <Button icon="book" onClick={() => void ask(t('pet.ask_save_new'))}>
-                        {t('common.save')}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      icon="book"
-                      onClick={() => {
-                        setPointed(null)
-                        void ask(t('pet.ask_save'))
-                      }}
-                    >
-                      {t('pet.save')}
-                    </Button>
-                  )}
-                </div>
+              <PetAnswers messages={shown} talking={talking} />
+              <PetAttachments pointed={pointed} />
+              {!talking && !busy && (
+                <PetSuggestions
+                  answered={wasAnswered}
+                  onAsk={(question) => void ask(question)}
+                  onSave={() => {
+                    setPointed(null)
+                    void ask(t('pet.ask_save'))
+                  }}
+                />
               )}
               <Player small />
-              {dictation !== 'off' ? (
-                <div className="pet-write">
-                  <span className="pet-dictating" role="status">
-                    {t(dictation === 'finishing' ? 'dictation.finishing' : 'dictation.listening')}
-                  </span>
-                  <IconButton
-                    icon="close"
-                    label={t('dictation.cancel')}
-                    onClick={cancelDictation}
-                  />
-                  <IconButton
-                    icon="send"
-                    label={t('dictation.send')}
-                    onClick={() => finishDictation(true)}
-                  />
-                </div>
-              ) : (
-                <form
-                  className="pet-write"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    void submit()
-                  }}
-                >
-                  <input
-                    ref={input}
-                    value={text}
-                    placeholder={t(online ? 'quick.ask' : 'chat.waiting')}
-                    aria-label={t('quick.ask')}
-                    onChange={(event) => setText(event.target.value)}
-                  />
-                  {talking ? (
-                    <>
-                      <IconButton
-                        icon="monitor"
-                        active={live.looking}
-                        aria-pressed={live.looking}
-                        label={t(live.looking ? 'live.look_stop' : 'live.look')}
-                        onClick={() => window.hooloDesktop?.askLive('share')}
-                      />
-                      <IconButton
-                        icon={live.muted ? 'micOff' : 'mic'}
-                        active={!live.muted}
-                        label={t(live.muted ? 'live.unmute' : 'live.mute')}
-                        onClick={() => window.hooloDesktop?.askLive('mute')}
-                      />
-                      <IconButton
-                        icon="stop"
-                        className="pet-end"
-                        label={t('live.end')}
-                        onClick={() => window.hooloDesktop?.askLive('stop')}
-                      />
-                    </>
-                  ) : (
-                    <IconButton
-                      icon="wave"
-                      label={t('pet.talk')}
-                      disabled={!online}
-                      onClick={() => void talk(false)}
-                    />
-                  )}
-                </form>
-              )}
+              <PetWrite
+                text={text}
+                live={live}
+                input={input}
+                onText={setText}
+                onSubmit={() => void submit()}
+                onTalk={() => void talk(false)}
+              />
             </>
           )}
         </section>
       )}
-      <button
-        type="button"
-        className={`pet-figure ${called ? 'is-called' : ''}`}
-        aria-label={`Hoolo: ${status}`}
-        aria-expanded={layout.open}
-        title={layout.open ? undefined : t('pet.tip')}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          window.hooloDesktop?.showPetMenu()
-        }}
+      <PetFigure
+        open={layout.open}
+        called={called}
+        mood={mood}
+        status={status}
+        live={live}
+        focus={focused ? { minutes: minutesLeft, isBreak: focus.phase === 'break' } : null}
         {...dragging}
-      >
-        <Figure kind={desktop?.petKind ?? 'logo'} picture={desktop?.petPicture} mood={mood} />
-        {control ? (
-          <span className="pet-mark is-looking">
-            <Icon name="hand" size={13} />
-          </span>
-        ) : live.recording ? (
-          <span className="pet-mark is-recording" />
-        ) : live.looking ? (
-          <span className="pet-mark is-looking">
-            <Icon name="eye" size={13} />
-          </span>
-        ) : (
-          live.ear && (
-            <span className="pet-mark">
-              <Icon name="mic" size={13} />
-            </span>
-          )
-        )}
-        {focused && (
-          <span
-            className={`pet-focus ${focus.phase === 'break' ? 'is-break' : ''}`}
-            aria-hidden="true"
-          >
-            {minutesLeft}
-          </span>
-        )}
-      </button>
+      />
     </main>
   )
 }

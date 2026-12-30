@@ -466,6 +466,10 @@ export const en: Record<keyof typeof tr, string> = {
   'ai.ollama_about':
     'Works offline with Ollama and your messages stay here. Needs a powerful computer.',
   'ai.ollama_check': 'Check and use',
+  'ai.ollama_context': 'How much it keeps in mind',
+  'ai.ollama_context_hint':
+    'More helps with long conversations and documents, but needs more memory and is slower.',
+  'ai.ollama_context_size': '{count} thousand tokens',
   'ai.ollama_get': 'Download Ollama',
   'ai.ollama_hint': 'Exactly as it appears in Ollama.',
   'ai.ollama_model': 'Type the name of the model you downloaded',

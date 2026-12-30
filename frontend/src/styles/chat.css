@@ -138,6 +138,9 @@
   max-width: 100%;
   animation: rise 0.2s ease-out;
 }
+.message-written {
+  animation: none;
+}
 .message-user {
   align-self: flex-end;
   max-width: 78%;

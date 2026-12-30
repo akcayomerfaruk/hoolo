@@ -10,7 +10,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from api.server import app
 from config.settings import Settings
-from core.session import Session
+from core.session import MAX_TOOL_ROUNDS, Session
 from core.voice import VoiceController
 from memory import sessions
 from memory.tool_audit import record_tool_audit
@@ -19,6 +19,8 @@ from tests.support.providers import RecordingTTS, ScriptedLLM
 
 
 class FakeContextBuilder:
+    context_limit = 4096
+
     def build_system_prompt(self) -> str:
         return "system"
 
@@ -85,7 +87,7 @@ def test_tool_loop_stops_at_maximum_iterations() -> None:
             text=f"tur-{index}",
             tool_calls=[ToolCall(id=f"call-{index}", name="system_info", args={"query": f"time-{index}"})],
         )
-        for index in range(Session.MAX_TOOL_ITERATIONS)
+        for index in range(MAX_TOOL_ROUNDS)
     ]
     llm = ScriptedLLM(responses)
     tts = RecordingTTS()
@@ -107,9 +109,9 @@ def test_tool_loop_stops_at_maximum_iterations() -> None:
             patch("core.session.record_tool_audit"),
         ):
             await session.process_message("sonsuz araç döngüsü")
-        assert execute.await_count == Session.MAX_TOOL_ITERATIONS
+        assert execute.await_count == MAX_TOOL_ROUNDS
 
     asyncio.run(run())
 
-    assert len(llm.requests) == Session.MAX_TOOL_ITERATIONS
-    assert tts.spoken == [f"tur-{Session.MAX_TOOL_ITERATIONS - 1}"]
+    assert len(llm.requests) == MAX_TOOL_ROUNDS
+    assert tts.spoken == [f"tur-{MAX_TOOL_ROUNDS - 1}"]

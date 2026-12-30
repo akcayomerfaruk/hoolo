@@ -113,6 +113,7 @@ export type GeneralSettings = {
   default_coordinates: string
   ollama_model: string
   ollama_base_url: string
+  ollama_context: number
   windows_voice: string
   onboarding_completed: boolean
   clipboard_history_enabled: boolean

@@ -14,6 +14,8 @@ export type ChatMessage = {
   /** Names of the tools for a tool result, the error code for an error. */
   detail?: string
   interrupted?: boolean
+  /** It was already readable while it was written, so it does not appear a second time. */
+  written?: boolean
 }
 
 type Attachment = { key: string; name: string; id: string | null }
@@ -23,6 +25,8 @@ type ChatState = {
   activeId: number | null
   selectedId: number | null
   messages: ChatMessage[]
+  /** The answer that is being written right now, as far as it has come. */
+  partial: string
   loading: boolean
   switching: boolean
   temporary: boolean
@@ -37,6 +41,7 @@ const initial: ChatState = {
   activeId: null,
   selectedId: null,
   messages: [],
+  partial: '',
   loading: true,
   switching: false,
   temporary: false,
@@ -71,7 +76,7 @@ const toChatMessages = (stored: StoredMessage[]): ChatMessage[] =>
               .filter(Boolean)
               .join(', ')
           : undefined,
-      interrupted: Boolean(message.tool_calls?.some((call) => call.kind === 'live_interrupted')),
+      interrupted: Boolean(message.tool_calls?.some((call) => call.kind?.endsWith('interrupted'))),
     }))
 
 const append = (message: Omit<ChatMessage, 'id' | 'at'> & { id?: string }) =>
@@ -142,6 +147,7 @@ const switchTo = async (type: string, payload: Payload, temporary: boolean) => {
       activeId: sessionId,
       selectedId: sessionId,
       messages: [],
+      partial: '',
       loading: false,
       attachments: [],
     })
@@ -302,18 +308,22 @@ const onTranscript = (content: string) => {
 
 // ── Events ────────────────────────────────────────────────────────────────
 
+const belongsHere = ({ session_id }: Payload) =>
+  isViewingActive() && (!session_id || session_id === get().activeId)
+
 const onMessage = (sender: 'user' | 'hoolo') => (payload: Payload) => {
   if (payload.origin === windowId) return
   const text = String(payload.content ?? payload.text ?? '')
-  const sessionId = payload.session_id as number | null | undefined
-  if (text && isViewingActive() && (!sessionId || sessionId === get().activeId)) {
+  if (text && belongsHere(payload)) {
     append({
       id: payload.message_id ? String(payload.message_id) : undefined,
       sender,
       text,
       interrupted: Boolean(payload.interrupted),
+      written: sender === 'hoolo' && get().partial !== '',
     })
   }
+  if (sender === 'hoolo') set({ partial: '' })
   if (sender === 'hoolo' && !get().temporary) void loadSessions().catch(() => undefined)
 }
 
@@ -322,6 +332,9 @@ export const connectChat = () => {
     client.whenOnline(() => void refresh()),
     client.on('message.user', onMessage('user')),
     client.on('message.assistant', onMessage('hoolo')),
+    client.on('message.partial', (payload) => {
+      if (belongsHere(payload)) set({ partial: String(payload.content ?? '') })
+    }),
     client.on('message.system', (payload) => {
       const text = String(payload.content ?? '')
       if (payload.level === 'error')
@@ -330,7 +343,7 @@ export const connectChat = () => {
     }),
     client.on('agent.state_changed', (payload) => {
       const agentState = payload.state as AgentState
-      set({ agentState })
+      set(agentState === 'THINKING' ? { agentState } : { agentState, partial: '' })
       if (agentState === 'PAUSED' && get().dictation === 'listening') set({ dictation: 'off' })
     }),
     client.on('system.snapshot', (payload) =>
@@ -340,7 +353,14 @@ export const connectChat = () => {
       if (get().switching) return
       // Another window or the assistant itself changed the conversation.
       if (payload.temporary === true)
-        set({ temporary: true, activeId: null, selectedId: null, messages: [], loading: false })
+        set({
+          temporary: true,
+          activeId: null,
+          selectedId: null,
+          messages: [],
+          partial: '',
+          loading: false,
+        })
       else if (payload.session_id) {
         set({
           temporary: false,

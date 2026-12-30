@@ -63,6 +63,7 @@ RETIRED_GEMINI_MODELS = {
     "gemini-2-flash",
     "gemini-2-flash-lite",
 }
+OLLAMA_CONTEXTS = (8_192, 16_384, 32_768, 65_536)
 SPEAKING_STYLES = ("friendly", "formal", "playful")
 GENERAL_PREFERENCES: dict[str, type] = {
     "language": str,
@@ -71,6 +72,7 @@ GENERAL_PREFERENCES: dict[str, type] = {
     "default_coordinates": str,
     "ollama_model": str,
     "ollama_base_url": str,
+    "ollama_context": int,
     "windows_voice": str,
     "onboarding_completed": bool,
     "clipboard_history_enabled": bool,
@@ -129,6 +131,7 @@ class Settings:
     # ── Ollama ─────────────────────────────────────────────────────────────
     ollama_model: str = "llama3.2"
     ollama_base_url: str = "http://localhost:11434"
+    ollama_context: int = 16_384  # tokens the model keeps in mind; more needs more memory
 
     # ── Vosk ─────────────────────────────────────────────────────────────
     vosk_model_path: str = ""  # empty: the model downloaded for the language
@@ -363,7 +366,7 @@ class Settings:
         )
 
     @classmethod
-    def update_general_preferences(cls, **values: str | bool) -> Settings:
+    def update_general_preferences(cls, **values: str | int | bool) -> Settings:
         """Persist language, location, background mode and similar simple choices."""
         unknown = set(values) - set(GENERAL_PREFERENCES)
         if unknown or not values:
@@ -396,6 +399,8 @@ class Settings:
         google_file = cleaned.get("google_calendar_creds")
         if google_file:
             check_google_client_file(str(google_file))
+        if cleaned.get("ollama_context", OLLAMA_CONTEXTS[0]) not in OLLAMA_CONTEXTS:
+            raise ValueError("Desteklenmeyen Ollama bağlam boyutu.")
         ollama_url = cleaned.get("ollama_base_url")
         if ollama_url is not None and not re.fullmatch(
             r"http://(localhost|127\.0\.0\.1)(:\d{1,5})?/?", str(ollama_url)
