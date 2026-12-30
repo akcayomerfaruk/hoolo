@@ -1,14 +1,13 @@
 import { client, HooloError } from '../../core/client'
 import type { Payload } from '../../core/client'
 import { createStore } from '../../core/store'
-import type { ClockAlarm, LongTask, ScheduledJob } from '../../core/types'
+import type { ClockAlarm, ScheduledJob } from '../../core/types'
 import { t } from '../../i18n'
 import { attempt, errorText } from '../../ui/feedback'
 import { announce } from '../focus/store'
 
 type ActivityState = {
   jobs: ScheduledJob[]
-  tasks: LongTask[]
   ringing: ScheduledJob | null
   alarms: ClockAlarm[] | null
   alarmsError: string | null
@@ -17,7 +16,6 @@ type ActivityState = {
 
 export const activityStore = createStore<ActivityState>({
   jobs: [],
-  tasks: [],
   ringing: null,
   alarms: null,
   alarmsError: null,
@@ -25,7 +23,7 @@ export const activityStore = createStore<ActivityState>({
 })
 const { get, set } = activityStore
 
-const upsert = <T extends { id: string }>(items: T[], item: T): T[] =>
+const upsert = (items: ScheduledJob[], item: ScheduledJob) =>
   items.some((existing) => existing.id === item.id)
     ? items.map((existing) => (existing.id === item.id ? { ...existing, ...item } : existing))
     : [item, ...items]
@@ -35,12 +33,9 @@ const byTime = (jobs: ScheduledJob[]) =>
     .filter((job) => job.status === 'scheduled' || job.status === 'running')
     .sort((a, b) => a.run_at_utc.localeCompare(b.run_at_utc))
 
-export const loadActivity = async () => {
-  const [jobs, tasks] = await Promise.all([
-    client.request<{ jobs: ScheduledJob[] }>('jobs.list'),
-    client.request<{ jobs: LongTask[] }>('long_tasks.list'),
-  ])
-  set({ jobs: byTime(jobs.jobs), tasks: tasks.jobs })
+const loadActivity = async () => {
+  const { jobs } = await client.request<{ jobs: ScheduledJob[] }>('jobs.list')
+  set({ jobs: byTime(jobs) })
 }
 
 /** Reading the Windows Clock opens it for a moment, so this happens only on request. */
@@ -84,23 +79,6 @@ export const answerAlarm = (action: 'dismiss' | 'snooze', snoozeMinutes: number)
   })
 }
 
-export const loadTask = async (jobId: string) => {
-  const { job } = await client.request<{ job: LongTask }>('long_tasks.get', { job_id: jobId })
-  set((state) => ({ tasks: upsert(state.tasks, job) }))
-}
-
-export const cancelTask = (jobId: string) =>
-  attempt(() => client.request('long_tasks.cancel', { job_id: jobId }))
-
-export const answerTask = (task: LongTask, answer: string) =>
-  attempt(() =>
-    client.request('long_tasks.answer', {
-      job_id: task.id,
-      question_id: task.pending_question_id,
-      answer,
-    }),
-  )
-
 const remind = (payload: Payload) => announce(String(payload.message ?? ''), t('activity.reminder'))
 
 export const connectActivity = () => {
@@ -123,18 +101,6 @@ export const connectActivity = () => {
     client.on('alarm.stopped', (payload) =>
       set((state) => ({ ringing: state.ringing?.id === payload.job_id ? null : state.ringing })),
     ),
-    client.on('long_task.updated', (payload) => {
-      const task = payload.job as LongTask | undefined
-      if (!task) return
-      const before = get().tasks.find((item) => item.id === task.id)?.status
-      set((state) => ({ tasks: upsert(state.tasks, task) }))
-      if (before === task.status) return
-      if (task.status === 'waiting_for_user')
-        window.hooloDesktop?.notify(task.title, task.pending_question)
-      if (task.status === 'completed') announce(`${task.title}: ${t('activity.task_done')}`)
-    }),
-    client.on('long_tasks.recovered', () => void attempt(loadActivity)),
-    client.on('personalization.suggestion', (payload) => announce(String(payload.message ?? ''))),
   ]
   return () => stops.forEach((stop) => stop())
 }

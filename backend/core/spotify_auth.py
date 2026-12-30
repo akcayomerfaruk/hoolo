@@ -159,9 +159,3 @@ def cancel_spotify_authorization(state: str | None) -> None:
     if state:
         with _pending_states_lock:
             _pending_states.pop(state, None)
-
-
-def reset_pending_spotify_states() -> None:
-    """Test and shutdown helper; cached user tokens are intentionally preserved."""
-    with _pending_states_lock:
-        _pending_states.clear()

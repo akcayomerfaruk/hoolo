@@ -54,23 +54,6 @@ export type ScheduledJob = {
 
 export type ClockAlarm = { label: string; time?: string; enabled?: boolean | null; repeat?: string }
 
-export type LongTask = {
-  id: string
-  kind: string
-  title: string
-  objective: string
-  status:
-    'queued' | 'running' | 'waiting_for_user' | 'paused' | 'completed' | 'failed' | 'cancelled'
-  cancel_requested: boolean
-  pending_question_id: string | null
-  pending_question: string
-  output_summary: string
-  last_error: string
-  created_at: string
-  progress?: { measurable: boolean; completed: number; total: number; percent: number | null }
-  steps?: Array<{ id: string; title: string; status: string; summary: string }>
-}
-
 export type MemoryCategory = 'identity' | 'preference' | 'project' | 'note'
 
 export type MemoryFact = {
@@ -79,14 +62,6 @@ export type MemoryFact = {
   key: string
   value: string
   priority: number
-}
-
-export type Personalization = {
-  proactive_enabled: boolean
-  quiet_start: string
-  quiet_end: string
-  proactive_frequency: 'low' | 'daily' | 'high'
-  proactive_topics: string[]
 }
 
 export type ProviderKind = 'llm' | 'stt' | 'tts'

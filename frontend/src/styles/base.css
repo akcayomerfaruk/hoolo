@@ -5,7 +5,6 @@
   --control: 38px;
   --font-small: 12.5px;
   --font: 14px;
-  --font-large: 18px;
   /* Mixed from the colours of the theme. */
   --card: color-mix(in srgb, var(--surface-strong) 62%, var(--bg));
   --popover: color-mix(in srgb, var(--surface-strong), var(--text) 5%);

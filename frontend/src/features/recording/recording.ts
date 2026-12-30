@@ -24,9 +24,6 @@ export const recordingStore = createStore<RecordingState>({
 })
 const { get, set } = recordingStore
 
-export const isWritingDown = (state: RecordingState) =>
-  state.phase === 'idle' && state.current !== null
-
 /** Microphone and, if wanted, everything this computer plays, as one stream of numbers. */
 class Sound {
   private streams: MediaStream[] = []

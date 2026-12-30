@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import ctypes
 import subprocess
-from typing import Any, Literal
+from pathlib import Path
+from typing import Any
 
 from core.messages import text as localized
 from desktop import DesktopError
-
-MediaAction = Literal["play_pause", "next", "previous", "stop"]
 
 _NO_WINDOW = 0x08000000
 _KEYUP, _EXTENDED = 0x0002, 0x0001
@@ -43,6 +42,12 @@ def run_powershell(script: str, timeout: float = 15) -> str:
     if result.returncode != 0:
         raise DesktopError(localized("Windows bu işlemi tamamlayamadı.", "Windows could not complete this."))
     return result.stdout.strip()
+
+
+def script_command(script: Path, *arguments: str) -> list[str]:
+    """One of Hoolo's own PowerShell scripts."""
+    options = ("-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass")
+    return ["powershell.exe", *options, "-File", str(script), *arguments]
 
 
 def _endpoint() -> Any:

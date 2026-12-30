@@ -1,6 +1,4 @@
-"""
-memory/sessions.py — Oturum ve mesaj yönetimi.
-"""
+"""Saved conversations and their messages."""
 
 from __future__ import annotations
 
@@ -309,74 +307,3 @@ def format_summaries_for_prompt(summaries: list[str], token_limit: int = 400) ->
         return ""
 
     return "\n".join(lines)
-
-
-class SessionManager:
-    """Oturum ve mesaj işlemlerini yöneten sınıf."""
-
-    @staticmethod
-    def create_session(provider_used: str = "") -> int:
-        """Yeni oturum oluşturur."""
-        return create_session(provider_used)
-
-    @staticmethod
-    def end_session(session_id: int, summary: str = "") -> None:
-        """Oturumu sonlandırır."""
-        end_session(session_id, summary)
-
-    @staticmethod
-    def reopen_session(session_id: int) -> None:
-        """Continue a finished conversation."""
-        reopen_session(session_id)
-
-    @staticmethod
-    def recover_open_sessions() -> int:
-        """Beklenmeyen kapanışlardan açık kalan oturumları sonlandırır."""
-        return recover_open_sessions()
-
-    @staticmethod
-    def add_message(
-        session_id: int,
-        role: str,
-        content: str,
-        tool_calls: list[Any] | None = None,
-    ) -> int:
-        """Oturuma mesaj ekler."""
-        return add_message(session_id, role, content, tool_calls)
-
-    @staticmethod
-    def set_title_from_first_user_message(session_id: int, content: str) -> None:
-        set_title_from_first_user_message(session_id, content)
-
-    @staticmethod
-    def get_session_messages(session_id: int) -> list[dict[str, Any]]:
-        """Oturum mesajlarını getirir."""
-        return get_session_messages(session_id)
-
-    @staticmethod
-    def list_sessions(limit: int = 30) -> list[dict[str, Any]]:
-        """En yeni session'ları listeler."""
-        return list_sessions(limit)
-
-    @staticmethod
-    def get_session(session_id: int) -> dict[str, Any] | None:
-        """Tek session metadata'sını getirir."""
-        return get_session(session_id)
-
-    @staticmethod
-    def delete_session(session_id: int) -> bool:
-        return delete_session(session_id)
-
-    @staticmethod
-    def delete_completed_sessions() -> int:
-        return delete_completed_sessions()
-
-    @staticmethod
-    def get_recent_summaries(n: int = 2) -> list[str]:
-        """Son oturum özetlerini getirir."""
-        return get_recent_summaries(n)
-
-    @staticmethod
-    def format_summaries_for_prompt(summaries: list[str], token_limit: int = 400) -> str:
-        """Özetleri prompt formatına çevirir."""
-        return format_summaries_for_prompt(summaries, token_limit)

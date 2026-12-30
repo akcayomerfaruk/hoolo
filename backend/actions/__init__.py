@@ -1,16 +1,7 @@
-"""
-actions/__init__.py — Tool Registry ve @tool decorator.
+"""The tools the AI can use. A new one is a function in this folder with the `@tool` decorator:
 
-Yeni araç eklemek:
-    # actions/my_tool.py
-    from actions import tool
-
-    @tool(
-        description='Aracın açıklaması',
-        parameters={'param': {'type': 'string', 'description': '...'}},
-    )
-    async def my_tool(param: str) -> str:
-        return 'Sonuç'
+@tool(description="...", parameters={"city": {"type": "STRING"}}, risk="read")
+async def forecast(city: str) -> str: ...
 """
 
 from __future__ import annotations
@@ -194,21 +185,12 @@ def get_active_schemas(*, live: bool = False) -> list[dict]:
     return [t.to_llm_schema() for t in _TOOLS.values() if t.enabled and (live or not t.live_only)]
 
 
-def get_all_tools() -> dict[str, ToolDefinition]:
-    """Kayıtlı tüm araç tanımlarının bir kopyasını döner.
-
-    Returns:
-        Dict[str, ToolDefinition]: Araç adı -> ToolDefinition haritası.
-    """
-    return dict(_TOOLS)
-
-
 def get_tool(name: str) -> ToolDefinition | None:
     return _TOOLS.get(name)
 
 
 # These exist only for people who run Hoolo from the source code and set them in the .env file.
-_DEVELOPER_OPTIONS = {"codex_enabled", "enable_shell_tool"}
+_DEVELOPER_OPTIONS = {"enable_shell_tool"}
 
 
 def get_tool_catalog() -> list[dict[str, Any]]:

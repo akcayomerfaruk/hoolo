@@ -49,9 +49,7 @@ def live_function_declarations() -> list[dict[str, Any]]:
 
 
 def _system_instruction() -> str:
-    prompt = ContextBuilder(128_000, Settings.load().speaking_style).build_system_prompt(
-        tool_schemas=tool_registry.get_active_schemas(live=True),
-    )
+    prompt = ContextBuilder(128_000, Settings.load().speaking_style).build_system_prompt()
     return f"{prompt}\n\n{LIVE_BEHAVIOR_PROMPT}"
 
 

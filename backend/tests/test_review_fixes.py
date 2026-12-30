@@ -165,14 +165,14 @@ def test_every_tool_has_a_name_for_people_in_both_languages():
     texts = Path(__file__).parents[2] / "frontend" / "src" / "i18n"
     for language in ("tr", "en"):
         content = (texts / f"{language}.ts").read_text(encoding="utf-8")
-        assert [name for name in actions.get_all_tools() if f"'tool.{name}':" not in content] == []
+        assert [name for name in actions._TOOLS if f"'tool.{name}':" not in content] == []
 
 
 def test_developer_tools_are_not_offered_to_people_who_cannot_turn_them_on():
     initialize_tools(Settings())
     names = {item["name"] for item in actions.get_tool_catalog()}
     assert "calendar_control" in names
-    assert not {"shell_run", "codex_workspace_task", "codex_readonly_analysis"} & names
+    assert "shell_run" not in names
 
 
 def test_pages_without_an_address_cannot_connect():

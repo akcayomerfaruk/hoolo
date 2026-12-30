@@ -40,24 +40,24 @@ class AgentShutdownTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_stop_closes_session_before_summary_and_provider(self) -> None:
         agent = HooloAgent(Settings())
-        agent._session_id = 42
+        agent._session = SimpleNamespace(session_id=42)  # type: ignore[assignment]
         agent._llm = ClosableLLM()  # type: ignore[assignment]
 
         with (
-            patch("core.agent.SessionManager.end_session") as end_session,
+            patch("core.agent.sessions.end_session") as end_session,
             patch("core.agent.summarize_session", new=AsyncMock(return_value="özet")) as summarize,
         ):
             await agent.stop()
 
         end_session.assert_called_once_with(42)
         summarize.assert_awaited_once_with(42, agent._llm)
-        self.assertIsNone(agent._session_id)
+        self.assertIsNone(agent._session)
         self.assertTrue(agent._llm.closed)
 
     async def test_stop_is_idempotent(self) -> None:
         agent = HooloAgent(Settings())
 
-        with patch("core.agent.SessionManager.end_session") as end_session:
+        with patch("core.agent.sessions.end_session") as end_session:
             await agent.stop()
             await agent.stop()
 
@@ -115,8 +115,8 @@ class VoiceReplyPreferenceTests(unittest.IsolatedAsyncioTestCase):
             patch("core.agent.create_stt", return_value=stt),
             patch("core.agent.create_tts", return_value=tts),
             patch("core.agent.tool_registry.initialize_tools"),
-            patch("core.agent.SessionManager.recover_open_sessions", return_value=0),
-            patch("core.agent.SessionManager.create_session", return_value=42),
+            patch("core.agent.sessions.recover_open_sessions", return_value=0),
+            patch("core.agent.sessions.create_session", return_value=42),
             patch("core.agent.VoiceController") as voice_controller,
             patch("core.agent.bus.emit"),
         ):
@@ -170,9 +170,8 @@ class NewConversationTests(unittest.IsolatedAsyncioTestCase):
         agent._tts = SimpleNamespace()  # type: ignore[assignment]
         agent._context_builder = SimpleNamespace()  # type: ignore[assignment]
         agent._voice = SimpleNamespace(publish_state=Mock())  # type: ignore[assignment]
-        agent._session_id = 41
         old_messages = [{"role": "user", "content": "eski gizli bağlam"}]
-        agent._session = SimpleNamespace(_messages=old_messages)  # type: ignore[assignment]
+        agent._session = SimpleNamespace(session_id=41, _messages=old_messages)  # type: ignore[assignment]
         lifecycle: list[str] = []
 
         def end_session(session_id: int) -> None:
@@ -191,9 +190,9 @@ class NewConversationTests(unittest.IsolatedAsyncioTestCase):
             return 42
 
         with (
-            patch("core.agent.SessionManager.end_session", side_effect=end_session),
+            patch("core.agent.sessions.end_session", side_effect=end_session),
             patch("core.agent.summarize_session", new=AsyncMock(side_effect=summarize)),
-            patch("core.agent.SessionManager.create_session", side_effect=create_session),
+            patch("core.agent.sessions.create_session", side_effect=create_session),
         ):
             new_session_id = await agent.start_new_conversation()
             # The summary is written in the background, so the user does not wait for it.
@@ -201,8 +200,8 @@ class NewConversationTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(lifecycle, ["created", "closed", "summarized"])
         self.assertEqual(new_session_id, 42)
-        self.assertEqual(agent._session_id, 42)
         self.assertIsNotNone(agent._session)
+        self.assertEqual(agent._session.session_id, 42)
         self.assertEqual(agent._session._messages, [])
         self.assertNotIn(old_messages[0], agent._session._messages)
 
@@ -212,19 +211,17 @@ class NewConversationTests(unittest.IsolatedAsyncioTestCase):
         agent._tts = SimpleNamespace()  # type: ignore[assignment]
         agent._context_builder = SimpleNamespace()  # type: ignore[assignment]
         agent._voice = SimpleNamespace(publish_state=Mock())  # type: ignore[assignment]
-        old_session = SimpleNamespace(_messages=[{"role": "user", "content": "koru"}])
-        agent._session_id = 41
+        old_session = SimpleNamespace(session_id=41, _messages=[{"role": "user", "content": "koru"}])
         agent._session = old_session  # type: ignore[assignment]
 
         with (
-            patch("core.agent.SessionManager.create_session", side_effect=RuntimeError("db error")),
-            patch("core.agent.SessionManager.end_session") as end_session,
+            patch("core.agent.sessions.create_session", side_effect=RuntimeError("db error")),
+            patch("core.agent.sessions.end_session") as end_session,
         ):
             with self.assertRaisesRegex(RuntimeError, "db error"):
                 await agent.start_new_conversation()
 
         end_session.assert_not_called()
-        self.assertEqual(agent._session_id, 41)
         self.assertIs(agent._session, old_session)
 
 

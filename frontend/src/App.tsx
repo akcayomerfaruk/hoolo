@@ -6,7 +6,7 @@ import type { PageId } from './core/route'
 import { actionFor, shortcutFromEvent } from './core/shortcuts'
 import { AlarmDialog } from './features/activity/AlarmDialog'
 import { ActivityPage } from './features/activity/ActivityPage'
-import { activityStore, connectActivity } from './features/activity/store'
+import { connectActivity } from './features/activity/store'
 import { ToolActivity, ToolApprovalDialog } from './features/approvals/ToolDialogs'
 import { connectTools } from './features/approvals/store'
 import { AutomationsPage } from './features/automations/AutomationsPage'
@@ -133,9 +133,6 @@ function useBackend(small: boolean) {
 
 function Navigation() {
   const page = routeStore.use((route) => route.page)
-  const waiting = activityStore.use((state) =>
-    state.tasks.some((task) => task.status === 'waiting_for_user'),
-  )
   return (
     <nav className="navigation" aria-label={t('nav.label')}>
       {PAGES.map((id) => {
@@ -151,9 +148,6 @@ function Navigation() {
               <Icon name={ICONS[id]} size={21} />
             </span>
             <span>{label}</span>
-            {id === 'activity' && waiting && (
-              <i className="dot" role="img" aria-label={t('task.waiting')} />
-            )}
           </button>
         )
       })}

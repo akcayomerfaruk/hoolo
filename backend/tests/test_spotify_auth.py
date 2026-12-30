@@ -11,7 +11,7 @@ from core import spotify_auth
 
 class SpotifyAuthTests(unittest.TestCase):
     def tearDown(self) -> None:
-        spotify_auth.reset_pending_spotify_states()
+        spotify_auth._pending_states.clear()
 
     def test_snapshot_never_exposes_credentials_and_reports_cached_connection(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

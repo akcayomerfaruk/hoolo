@@ -50,7 +50,7 @@ const providersFrom = (payload: Payload) => payload as unknown as ProviderSettin
 /** Counts the changes, so that an answer from before the newest one is not shown. */
 let generalChanges = 0
 
-export const loadGeneral = async () => {
+const loadGeneral = async () => {
   const change = generalChanges
   const { general } = await client.request<{ general: GeneralSettings }>('settings.general.get')
   if (change === generalChanges) applyGeneral(general)
@@ -63,7 +63,7 @@ export const loadProviders = async (look = false) =>
 const loadSecurity = async () =>
   set({ security: await client.request<SecuritySettings>('settings.security.get') })
 
-export const loadSpeech = async () => {
+const loadSpeech = async () => {
   const { voices, models } = await client.request<{ voices: Voice[]; models: SpeechModel[] }>(
     'speech.options',
   )
@@ -219,7 +219,7 @@ export const disconnect = (service: 'calendar' | 'gmail' | 'spotify') =>
 
 // ── The window itself ─────────────────────────────────────────────────────
 
-export const loadDesktop = async () => {
+const loadDesktop = async () => {
   const desktop = await window.hooloDesktop?.getPreferences()
   if (desktop) set({ desktop })
 }

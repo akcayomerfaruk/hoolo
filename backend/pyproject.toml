@@ -44,7 +44,6 @@ google = [
 ]
 # Unofficial Microsoft Edge voice; not part of the packaged application.
 edge-voice = ["edge-tts>=7.2", "pygame>=2.6"]
-codex = ["openai-codex==0.144.4"]
 dev = [
     "mypy>=2.0",
     "pyinstaller==6.21.0",
@@ -55,7 +54,7 @@ dev = [
     "ruff>=0.17",
     "types-requests",
 ]
-all = ["hoolo[spotify,google,codex]"]
+all = ["hoolo[spotify,google]"]
 
 [tool.setuptools]
 py-modules = ["main"]
@@ -108,6 +107,6 @@ no_implicit_optional = true
 exclude = ["tests/", "build/"]
 
 [[tool.mypy.overrides]]
-module = ["vosk.*", "pyaudio.*", "winrt.*", "spotipy.*", "googleapiclient.*", "google_auth_oauthlib.*", "google.auth.*", "google.oauth2.*", "edge_tts.*", "pygame.*", "openai_codex.*", "psutil.*", "pycaw.*", "comtypes.*"]
+module = ["vosk.*", "pyaudio.*", "winrt.*", "spotipy.*", "googleapiclient.*", "google_auth_oauthlib.*", "google.auth.*", "google.oauth2.*", "edge_tts.*", "pygame.*", "psutil.*", "pycaw.*", "comtypes.*"]
 ignore_missing_imports = true
 follow_imports = "skip"

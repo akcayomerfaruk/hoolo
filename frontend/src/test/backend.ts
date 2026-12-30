@@ -129,7 +129,6 @@ const defaults = (): Record<string, Answer> => ({
   'conversation.new': { session_id: 3 },
   'automations.list': { automations: [], runs: [] },
   'jobs.list': { jobs: [] },
-  'long_tasks.list': { jobs: [] },
   'notes.list': { notes: [] },
   'words.list': { words: [] },
   'focus.get': {

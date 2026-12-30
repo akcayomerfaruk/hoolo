@@ -19,7 +19,6 @@ from desktop.system import press_media_key
 
 logger = logging.getLogger(__name__)
 
-ACTIONS = ("play_pause", "next", "previous", "stop")
 _TIMEOUT = 3.0
 _PICTURE_SIDE = 160
 _MAX_PICTURE_BYTES = 4_000_000

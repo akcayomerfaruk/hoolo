@@ -84,10 +84,6 @@ class ToolPermissionManager:
         pending.loop.call_soon_threadsafe(settle)
         return True
 
-    def pending_ids(self) -> set[str]:
-        with self._lock:
-            return set(self._pending)
-
 
 tool_permission_manager = ToolPermissionManager()
 

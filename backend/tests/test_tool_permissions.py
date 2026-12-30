@@ -25,7 +25,7 @@ class FakeTTS:
 
 
 class FakeContextBuilder:
-    def build_system_prompt(self, **_kwargs) -> str:
+    def build_system_prompt(self) -> str:
         return "system"
 
 
@@ -40,7 +40,7 @@ class RiskyLLM:
 class ToolMetadataTests(unittest.TestCase):
     def test_all_active_tools_declare_valid_risk_and_removed_whatsapp_tool_is_absent(self) -> None:
         actions.initialize_tools(Settings(gemini_api_key="key"))
-        tools = actions.get_all_tools()
+        tools = actions._TOOLS
         self.assertNotIn("send_whatsapp", tools)
         self.assertTrue(tools)
         for definition in tools.values():
@@ -121,7 +121,7 @@ class SessionToolPermissionTests(unittest.IsolatedAsyncioTestCase):
         )
         execute = AsyncMock(return_value="yazıldı")
         with (
-            patch("core.session.SessionManager.add_message", side_effect=range(1, 20)),
+            patch("core.session.sessions.add_message", side_effect=range(1, 20)),
             patch("core.session.tool_registry.get_active_schemas", return_value=[]),
             patch("core.session.tool_registry.get_tool", return_value=definition),
             patch("core.session.tool_registry.execute", new=execute),
@@ -146,7 +146,7 @@ class SessionToolPermissionTests(unittest.IsolatedAsyncioTestCase):
         execute = AsyncMock(return_value="yazıldı")
         call = ToolCall(id="call-1", name="save_memory", args={"key": "x"})
         with (
-            patch("core.session.SessionManager.add_message", side_effect=range(1, 30)),
+            patch("core.session.sessions.add_message", side_effect=range(1, 30)),
             patch("core.session.tool_registry.get_active_schemas", return_value=[]),
             patch("core.session.tool_registry.get_tool", return_value=definition),
             patch("core.session.tool_registry.execute", new=execute),

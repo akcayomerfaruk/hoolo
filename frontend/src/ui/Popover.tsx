@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import type { IconName } from './Icon'
 
 /** What the opening button needs; the browser connects both and keeps the panel inside the window. */
-export type PopoverTrigger = { popoverTarget: string; 'aria-expanded': boolean }
+type PopoverTrigger = { popoverTarget: string; 'aria-expanded': boolean }
 
 type PopoverProps = {
   label: string
@@ -56,7 +56,7 @@ export function Popover({
   )
 }
 
-export type MenuItem = { label: string; icon?: IconName; danger?: boolean; run: () => void }
+type MenuItem = { label: string; icon?: IconName; danger?: boolean; run: () => void }
 
 export function MenuItems({ items, close }: { items: MenuItem[]; close: () => void }) {
   const list = useRef<HTMLDivElement>(null)

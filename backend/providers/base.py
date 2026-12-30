@@ -1,13 +1,8 @@
-"""
-providers/base.py — Abstract provider interface'leri.
-
-Tüm LLM, STT ve TTS provider'ları bu sınıflardan türer.
-"""
+"""What every AI, speech recognition and voice provider has to offer."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
@@ -109,16 +104,6 @@ class STTProvider(ABC):
     async def transcribe(self, pcm: bytes) -> str:
         """The words in a recording of 16-bit samples at 16 kHz."""
         raise NotImplementedError(f"{self.__class__.__name__} kayıtları yazıya dökemiyor.")
-
-    async def start_continuous(
-        self,
-        callback: Callable[[str], Awaitable[None] | None],
-    ) -> None:
-        """
-        Sürekli dinleme modu.
-        Her cümle tanındığında callback(text: str) çağrılır.
-        """
-        raise NotImplementedError(f"{self.__class__.__name__} sürekli dinleme desteklemiyor.")
 
     async def stop(self) -> None:  # noqa: B027 - optional hook
         """Dinlemeyi durdur."""

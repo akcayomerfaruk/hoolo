@@ -23,10 +23,10 @@ const RUN_STATUS: Record<
   AutomationRun['status'],
   { label: MessageKey; tone: 'success' | 'danger' | 'warning' | 'neutral' | 'accent' }
 > = {
-  running: { label: 'task.running', tone: 'accent' },
-  completed: { label: 'task.completed', tone: 'success' },
-  failed: { label: 'task.failed', tone: 'danger' },
-  cancelled: { label: 'task.cancelled', tone: 'neutral' },
+  running: { label: 'automations.run_running', tone: 'accent' },
+  completed: { label: 'automations.run_completed', tone: 'success' },
+  failed: { label: 'automations.run_failed', tone: 'danger' },
+  cancelled: { label: 'automations.run_cancelled', tone: 'neutral' },
   missed: { label: 'automations.missed', tone: 'warning' },
   interrupted: { label: 'automations.interrupted', tone: 'warning' },
 }

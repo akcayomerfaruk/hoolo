@@ -29,7 +29,7 @@ class FakeTTS:
 
 
 class FakeContextBuilder:
-    def build_system_prompt(self, **_kwargs) -> str:
+    def build_system_prompt(self) -> str:
         return "system"
 
 
@@ -69,7 +69,7 @@ class SessionToolPersistenceTests(unittest.IsolatedAsyncioTestCase):
         )
 
         with (
-            patch("core.session.SessionManager.add_message", side_effect=add_message),
+            patch("core.session.sessions.add_message", side_effect=add_message),
             patch("core.session.tool_registry.get_active_schemas", return_value=[]),
             patch("core.session.tool_registry.execute", new=AsyncMock(return_value="25 derece")),
             patch("core.session.record_tool_audit"),
@@ -83,32 +83,6 @@ class SessionToolPersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(persisted[2][1:3], ("system", "25 derece"))
         self.assertEqual(persisted[3][1:3], ("assistant", "Bugün güneşli."))
 
-    async def test_stt_message_is_broadcast_after_it_is_persisted(self) -> None:
-        tts = FakeTTS()
-        session = Session(
-            llm=OneResponseLLM(),  # type: ignore[arg-type]
-            tts=tts,  # type: ignore[arg-type]
-            context_builder=FakeContextBuilder(),  # type: ignore[arg-type]
-            session_id=74,
-            voice=VoiceController(tts),  # type: ignore[arg-type]
-        )
-
-        with (
-            patch("core.session.SessionManager.add_message", side_effect=[901, 902]),
-            patch("core.session.tool_registry.get_active_schemas", return_value=[]),
-            patch("core.session.bus.emit") as emit,
-            patch("core.session.record_tool_audit"),
-        ):
-            await session.process_message("sesli merhaba", source="stt")
-
-        emit.assert_any_call(
-            "message.user",
-            content="sesli merhaba",
-            source="stt",
-            session_id=74,
-            message_id=901,
-        )
-
     async def test_research_result_disables_follow_up_tools(self) -> None:
         llm = ResearchThenAnswerLLM()
         tts = FakeTTS()
@@ -118,7 +92,6 @@ class SessionToolPersistenceTests(unittest.IsolatedAsyncioTestCase):
             context_builder=FakeContextBuilder(),
             session_id=None,
             voice=VoiceController(tts),
-            persist=False,
         )  # type: ignore[arg-type]
         with (
             patch("core.session.tool_registry.get_active_schemas", return_value=[{"name": "research_briefing"}]),

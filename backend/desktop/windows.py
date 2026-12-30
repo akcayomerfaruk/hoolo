@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from ctypes import wintypes
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import psutil
 
@@ -16,15 +16,11 @@ from core.folding import fold
 from core.messages import text
 from desktop import DesktopError
 
-Placement = Literal["left", "right", "top", "bottom", "maximize", "minimize", "restore", "center"]
 PLACEMENTS: tuple[str, ...] = ("left", "right", "top", "bottom", "maximize", "minimize", "restore", "center")
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
 _dwmapi = ctypes.WinDLL("dwmapi")
 _ENUM_CALLBACK = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-_MONITOR_CALLBACK = ctypes.WINFUNCTYPE(
-    wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
-)
 _user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
 _user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
 _user32.MonitorFromWindow.restype = wintypes.HMONITOR

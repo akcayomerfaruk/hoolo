@@ -10,7 +10,6 @@ import ctypes
 import logging
 import threading
 from ctypes import wintypes
-from typing import Literal
 
 from core.bus import bus
 from core.messages import text
@@ -19,7 +18,6 @@ from desktop.system import run_hidden
 
 logger = logging.getLogger(__name__)
 
-PowerAction = Literal["lock", "sleep", "shutdown", "restart", "cancel"]
 WARNING_SECONDS = 60
 MAX_DELAY_SECONDS = 24 * 3600
 

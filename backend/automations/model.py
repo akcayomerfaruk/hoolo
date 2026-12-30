@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core.messages import text
 from core.security import validate_external_url
@@ -220,9 +220,6 @@ class AutomationDraft(_Part):
                 )
             )
         return value
-
-
-draft_adapter: TypeAdapter[AutomationDraft] = TypeAdapter(AutomationDraft)
 
 
 # ── Descriptions shown before saving ───────────────────────────────────────

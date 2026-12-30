@@ -110,11 +110,6 @@ class SpeechModelStore:
         event.set()
         return True
 
-    def cancel_all(self) -> None:
-        with self._lock:
-            for event in self._active.values():
-                event.set()
-
     def delete(self, language: str) -> bool:
         path = self.path(language)
         if not path.is_dir():

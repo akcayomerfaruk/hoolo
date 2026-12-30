@@ -8,7 +8,7 @@ export type WordFields = Pick<
   Word,
   'term' | 'language' | 'meaning' | 'part_of_speech' | 'phonetic' | 'sentence' | 'translation'
 >
-export type WordExport =
+type WordExport =
   { format: 'table' } | { format: 'lingua'; target: string; native: string; helpers: string[] }
 
 export const PARTS_OF_SPEECH = [

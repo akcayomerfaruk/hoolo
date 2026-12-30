@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from core.runtime_paths import resource_root
+from desktop.system import script_command
 
 _SAFE_JOB_ID = re.compile(r"^[a-f0-9-]{36}$", re.IGNORECASE)
 _PROJECT_ROOT = resource_root()
@@ -31,31 +32,10 @@ def _run(operation: str, job_id: str, run_at_utc: str = "") -> None:
     _validate_job_id(job_id)
     if os.name != "nt":
         raise OSError("Windows Task Scheduler yalnızca Windows üzerinde kullanılabilir.")
-    command = [
-        "powershell.exe",
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        str(_TASK_SCRIPT),
-        "-Operation",
-        operation,
-        "-JobId",
-        job_id,
-    ]
+    command = script_command(_TASK_SCRIPT, "-Operation", operation, "-JobId", job_id)
     if operation == "upsert":
-        command.extend(
-            [
-                "-RunAtUtc",
-                run_at_utc,
-                "-BootstrapPath",
-                str(_BOOTSTRAP_SCRIPT),
-                "-LauncherPath",
-                str(_launcher_path()),
-            ]
-        )
+        command += ["-RunAtUtc", run_at_utc, "-BootstrapPath", str(_BOOTSTRAP_SCRIPT)]
+        command += ["-LauncherPath", str(_launcher_path())]
     result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "Bilinmeyen Windows Task Scheduler hatası").strip()

@@ -3,7 +3,7 @@ import { createStore } from './store'
 export type Payload = Record<string, unknown>
 export type Listener = (payload: Payload, type: string) => void
 
-export type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'rejected'
+type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'rejected'
 
 /** A refusal from the backend whose text can be shown to the user. */
 export class HooloError extends Error {

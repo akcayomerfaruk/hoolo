@@ -69,7 +69,6 @@ class VoiceController:
                 return None
             generation = self._input_generation
             captured = False
-            bus.emit("stt.listening")
             try:
                 text = await stt.listen_once()
                 if generation != self._input_generation or not self.can_accept_input:
@@ -81,7 +80,6 @@ class VoiceController:
                 self._listening_allowed.clear()
                 return text
             finally:
-                bus.emit("stt.stopped")
                 if generation == self._input_generation and not captured:
                     self._paused = True
                     self._listening_allowed.clear()
@@ -106,11 +104,7 @@ class VoiceController:
                 return
             self._phase = AgentState.SPEAKING
             self.publish_state()
-            bus.emit("tts.speaking")
-            try:
-                await self._tts.speak(text)
-            finally:
-                bus.emit("tts.done")
+            await self._tts.speak(text)
 
     async def announce(self, text: str) -> None:
         """Speak outside a conversation turn, then return to the state from before."""

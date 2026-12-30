@@ -1,6 +1,4 @@
-"""
-memory/db.py — SQLite veritabanı bağlantısı, FTS5 ve migration sistemi.
-"""
+"""The SQLite connection of each thread, and the ordered steps that build the schema."""
 
 from __future__ import annotations
 

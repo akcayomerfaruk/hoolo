@@ -1,8 +1,4 @@
-"""
-core/agent.py — Hoolo Orchestrator.
-
-Provider'ları başlatır, Session oluşturur, STT döngüsünü yönetir.
-"""
+"""Brings the AI, the microphone, the voice, the schedule and the conversations together."""
 
 from __future__ import annotations
 
@@ -18,9 +14,7 @@ from automations.steps import StepRunner
 from config.settings import Settings
 from core.bus import bus
 from core.context_builder import ContextBuilder
-from core.long_job_coordinator import LongJobCoordinator
 from core.messages import msg
-from core.messages import text as localized
 from core.scheduler import SchedulerService
 from core.session import Session
 from core.telemetry import runtime_telemetry
@@ -28,8 +22,8 @@ from core.voice import VoiceController
 from core.windows_scheduler import remove_job, sync_job
 from desktop.clipboard import clipboard_history
 from documents.library import document_library
+from memory import sessions
 from memory.jobs import create_job, get_job
-from memory.sessions import SessionManager
 from memory.summarizer import summarize_session
 from providers.base import LLMProvider, ProviderError, STTNoInput, STTProvider, SwitchableModel, TTSProvider
 from providers.factory import create_llm, create_stt, create_tts
@@ -46,18 +40,11 @@ def _job_message(job: dict[str, Any]) -> str:
 
 
 class HooloAgent:
-    """Hoolo ana orkestratör sınıfı."""
+    """Lives on its own thread and event loop; `AgentBridge` carries requests to it."""
 
     def __init__(self, settings: Settings) -> None:
-        """
-        HooloAgent nesnesini başlatır.
-
-        Args:
-            settings: Tip güvenli uygulama ayarları.
-        """
         self._settings: Settings = settings
         self._session: Session | None = None
-        self._session_id: int | None = None
         self._running: bool = False
         self._stop_started: bool = False
         self._message_lock = asyncio.Lock()
@@ -74,21 +61,18 @@ class HooloAgent:
         self._scheduler.register_handler("alarm", self._handle_alarm_job)
         self._alarm_waiters: dict[str, asyncio.Future[str]] = {}
         self.automations = AutomationEngine(StepRunner(settings, speak=self._announce, ask=self.answer_once))
-        self._long_jobs = LongJobCoordinator(settings)
 
     async def start(self) -> None:
-        """Agent'ı başlat: provider'ları oluştur, STT döngüsünü başlat."""
         bus.set_loop(asyncio.get_event_loop())
         tool_registry.initialize_tools(self._settings)
 
-        recovered_sessions = SessionManager.recover_open_sessions()
+        recovered_sessions = sessions.recover_open_sessions()
         if recovered_sessions:
             logger.warning(
                 "Önceki beklenmeyen kapanıştan kalan %s session kapatıldı.",
                 recovered_sessions,
             )
 
-        # Provider'ları oluştur
         self._llm = create_llm(self._settings)
         self._stt = create_stt(self._settings)
         self._tts = create_tts(self._settings)
@@ -106,33 +90,16 @@ class HooloAgent:
             self._settings.tts_provider,
         )
 
-        context_limit = getattr(self._llm, "context_limit", 100_000)
-        self._context_builder = ContextBuilder(context_limit, self._settings.speaking_style)
-
-        # Oturum başlat
-        provider_name = getattr(self._llm, "name", self._settings.llm_provider)
-        self._session_id = SessionManager.create_session(provider_name)
-        self._session = Session(
-            llm=self._llm,
-            tts=self._tts,
-            context_builder=self._context_builder,
-            session_id=self._session_id,
-            voice=self._voice,
-        )
-        bus.emit("conversation.session.changed", session_id=self._session_id)
-        logger.info("Yeni sohbet oturumu açıldı (#%s).", self._session_id)
-
-        bus.emit("agent.ready")
-        self._voice.publish_state()
+        self._context_builder = self._new_context_builder()
+        self._session = self._new_session(sessions.create_session(self._llm.name))
+        self._announce_session()
 
         self._running = True
-        await self._long_jobs.start()
         await self._scheduler.start()
         await self.automations.start()
         await self._stt_loop()
 
     async def _handle_notification_job(self, job: dict[str, Any]) -> str:
-        """Phase A handler used by future reminders and alarm delivery."""
         message = _job_message(job)
         bus.emit("job.notification", job=job, message=message)
         return message
@@ -253,96 +220,64 @@ class HooloAgent:
 
     async def resume_conversation(self, session_id: int) -> bool:
         """Open an earlier conversation again, with its messages remembered."""
-        if self._llm is None or self._tts is None or self._context_builder is None or self._voice is None:
-            raise RuntimeError(localized("Hoolo henüz hazır değil.", "Hoolo is not ready yet."))
         async with self._message_lock:
-            if session_id != self._session_id:
-                messages = SessionManager.get_session_messages(session_id)
+            if self._session is None or session_id != self._session.session_id:
+                messages = sessions.get_session_messages(session_id)
                 if not messages:
                     return False
-                await self._close_current_session()
-                SessionManager.reopen_session(session_id)
-                session = Session(
-                    llm=self._llm,
-                    tts=self._tts,
-                    context_builder=self._context_builder,
-                    session_id=session_id,
-                    voice=self._voice,
-                )
+                session = self._new_session(session_id)
                 session.restore(messages)
-                self._session_id, self._session = session_id, session
-        self._voice.publish_state()
-        bus.emit("conversation.session.changed", session_id=session_id)
+                await self._close_current_session()
+                sessions.reopen_session(session_id)
+                self._session = session
+        self._announce_session()
         return True
 
     async def start_new_conversation(self) -> int:
-        """Mevcut konuşmayı kapat ve boş geçmişli yeni bir session başlat."""
-        if self._llm is None or self._tts is None or self._context_builder is None or self._voice is None:
-            raise RuntimeError(
-                localized(
-                    "Hoolo henüz yeni bir sohbet başlatmaya hazır değil.",
-                    "Hoolo is not ready to start a new conversation yet.",
-                )
-            )
-
         async with self._message_lock:
-            provider_name = getattr(self._llm, "name", self._settings.llm_provider)
-            session_id = SessionManager.create_session(provider_name)
-            new_session = Session(
-                llm=self._llm,
-                tts=self._tts,
-                context_builder=self._context_builder,
-                session_id=session_id,
-                voice=self._voice,
-            )
+            session_id = sessions.create_session(self._llm.name if self._llm else "")
             try:
+                session = self._new_session(session_id)
                 await self._close_current_session()
             except Exception:
-                # Eski session kapanamadıysa yeni açılan boş kaydı açık bırakma.
-                SessionManager.end_session(session_id)
+                sessions.end_session(session_id)  # Nothing was said in it, so it disappears.
                 raise
-            self._session_id = session_id
-            self._session = new_session
-
-        self._voice.publish_state()
-        bus.emit("conversation.session.changed", session_id=session_id)
-        logger.info("Yeni sohbet oturumu açıldı (#%s).", session_id)
+            self._session = session
+        self._announce_session()
         return session_id
 
     async def start_temporary_conversation(self) -> None:
         """Start an in-memory conversation that never writes messages or summaries."""
-        if self._llm is None or self._tts is None or self._context_builder is None or self._voice is None:
-            raise RuntimeError(
-                localized(
-                    "Hoolo henüz geçici sohbet başlatmaya hazır değil.",
-                    "Hoolo is not ready to start a temporary conversation yet.",
-                )
-            )
         async with self._message_lock:
+            session = self._new_session(None)
             await self._close_current_session()
-            self._session_id = None
-            self._session = Session(
-                llm=self._llm,
-                tts=self._tts,
-                context_builder=self._context_builder,
-                session_id=None,
-                voice=self._voice,
-                persist=False,
-            )
+            self._session = session
+        self._announce_session()
+
+    def _new_session(self, session_id: int | None) -> Session:
+        """Without a number nothing of it is saved."""
+        if self._llm is None or self._tts is None or self._context_builder is None or self._voice is None:
+            raise RuntimeError(msg("agent.not_ready"))
+        return Session(self._llm, self._tts, self._context_builder, session_id, self._voice)
+
+    def _new_context_builder(self) -> ContextBuilder:
+        return ContextBuilder(getattr(self._llm, "context_limit", 100_000), self._settings.speaking_style)
+
+    def _announce_session(self) -> None:
+        if self._session is None or self._voice is None:
+            return
         self._voice.publish_state()
-        bus.emit("conversation.session.changed", session_id=None, temporary=True)
+        session_id = self._session.session_id
+        bus.emit("conversation.session.changed", session_id=session_id, temporary=session_id is None)
+        logger.info("Sohbet açıldı (#%s).", session_id or "geçici")
 
     async def _close_current_session(self) -> None:
-        """Aktif session'ı önce kapat, ardından süre sınırlı biçimde özetle."""
-        if self._session_id is None:
-            self._session = None
-            return
-
-        session_id = self._session_id
-        SessionManager.end_session(session_id)
-        logger.info("Oturum #%s kapatıldı; mesaj geçmişi yerel olarak kaydedildi.", session_id)
-        self._session_id = None
+        session_id = self._session.session_id if self._session else None
         self._session = None
+        if session_id is None:
+            return
+        sessions.end_session(session_id)
+        logger.info("Oturum #%s kapatıldı; mesaj geçmişi yerel olarak kaydedildi.", session_id)
         if self._llm:
             # The next conversation does not wait for the summary of the last one.
             task = asyncio.create_task(self._summarize(session_id, self._llm))
@@ -361,7 +296,6 @@ class HooloAgent:
             logger.warning("Oturum özetlenemedi.", exc_info=True)
 
     async def handle_command(self, command: str, *, enabled: bool | None = None) -> None:
-        """UI kaynaklı, açıkça izin verilen agent komutlarını uygula."""
         if command == "finish_dictation":
             if self._stt is not None:
                 self._stt.request_stop()
@@ -430,12 +364,7 @@ class HooloAgent:
             return
         async with self._message_lock:
             self._use_model(model, self._settings.gemini_models)
-            runtime_telemetry.configure(
-                provider=self._settings.llm_provider,
-                model=model,
-                stt_provider=self._settings.stt_provider,
-                tts_provider=self._settings.tts_provider,
-            )
+            self._publish_providers()
         bus.emit("gemini.model.active", model=model)
         bus.emit("message.system", content=msg("agent.model_changed", model=model), level="info")
 
@@ -468,9 +397,7 @@ class HooloAgent:
             self._llm = create_llm(settings)
             self._stt = create_stt(settings)
             self._tts = create_tts(settings)
-            self._context_builder = ContextBuilder(
-                getattr(self._llm, "context_limit", 100_000), settings.speaking_style
-            )
+            self._context_builder = self._new_context_builder()
             self._voice.replace_tts(self._tts)
             self._session.replace_providers(self._llm, self._tts, self._context_builder)
             self.automations.runner.settings = settings
@@ -507,12 +434,7 @@ class HooloAgent:
             self._settings.gemini_model = settings.gemini_model
             self._settings.gemini_model_fallbacks = settings.gemini_model_fallbacks
             self._use_model(active_model, models)
-            runtime_telemetry.configure(
-                provider=self._settings.llm_provider,
-                model=active_model,
-                stt_provider=self._settings.stt_provider,
-                tts_provider=self._settings.tts_provider,
-            )
+            self._publish_providers()
         bus.emit("gemini.model.active", model=active_model)
         bus.emit("message.system", content=msg("agent.models_saved"), level="info")
 
@@ -530,12 +452,10 @@ class HooloAgent:
         return models[active_index + 1 :] + models[:active_index]
 
     async def stop(self) -> None:
-        """Graceful shutdown — kaynakları temizler ve oturumu sonlandırır."""
         if self._stop_started:
             return
         self._stop_started = True
         self._running = False
-        await self._long_jobs.stop()
         await self.automations.stop()
         await self._scheduler.stop()
         if self._voice:

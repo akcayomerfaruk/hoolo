@@ -41,7 +41,7 @@ a = Analysis(
     datas=[],
     hiddenimports=hiddenimports,
     # Tools for development, and voices whose licence or terms do not allow shipping them.
-    excludes=["pytest", "_pytest", "mypy", "ruff", "tkinter", "openai_codex", "edge_tts", "pygame", "IPython", "matplotlib", "numpy"],
+    excludes=["pytest", "_pytest", "mypy", "ruff", "tkinter", "edge_tts", "pygame", "IPython", "matplotlib", "numpy"],
     noarchive=False,
 )
 

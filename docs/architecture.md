@@ -78,7 +78,6 @@ The installed app uses `%APPDATA%\hoolo`, the source code uses `.hoolo-dev`, and
 
 - Automations run while Hoolo is open. Staying in the background and starting with Windows are turned on in the settings. Alarms and reminders are also written to Windows Task Scheduler, which can open Hoolo.
 - Spotify uses port 8555. If the port is taken, Hoolo opens on another one, but Spotify cannot connect.
-- The Codex tools work only when Hoolo runs from the source code, and are turned on in `.env`.
 - Selected text can be read in programs that support Windows accessibility. In others, the word under the mouse is recognized from the screen.
 - When using a program, Hoolo cannot drag, and cannot send keys to programs that run as administrator.
 - Offline speech recognition gets more words wrong in meeting notes than Gemini does.

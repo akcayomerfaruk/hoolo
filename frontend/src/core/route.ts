@@ -11,7 +11,7 @@ export const PAGES = [
   'settings',
 ] as const
 export type PageId = (typeof PAGES)[number]
-export type Route = { page: PageId | 'live' | 'quick' | 'pet'; section: string }
+type Route = { page: PageId | 'live' | 'quick' | 'pet'; section: string }
 
 const parse = (hash: string): Route => {
   const [page, section = ''] = hash.replace(/^#\/?/, '').split('/')

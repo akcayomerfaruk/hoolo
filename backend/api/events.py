@@ -25,8 +25,6 @@ FORWARDED_EVENTS = (
     "tool.completed",
     "tool.approval.requested",
     "tool.approval.resolved",
-    "stt.listening",
-    "stt.stopped",
     "stt.no_input",
     "stt.transcript",
     "job.triggered",
@@ -51,9 +49,6 @@ FORWARDED_EVENTS = (
     "focus.changed",
     "screen_control.changed",
     "live.screen.requested",
-    "long_task.updated",
-    "long_tasks.recovered",
-    "personalization.suggestion",
     "computer.power.pending",
     "computer.power.cancelled",
     "computer.power.failed",
@@ -79,9 +74,9 @@ def _on_providers_applied(settings: Settings) -> None:
     manager.broadcast_threadsafe({"type": "settings.providers.applied", "payload": {}})
 
 
-def _on_user_message(source: str = "ui", **details: Any) -> None:
+def _on_user_message(**details: Any) -> None:
     """Every window shows the question; the one it was typed in recognises itself by `origin`."""
-    manager.broadcast_threadsafe({"type": "message.user", "payload": {"source": source, **details}})
+    manager.broadcast_threadsafe({"type": "message.user", "payload": details})
 
 
 def _forward(event_name: str) -> Any:

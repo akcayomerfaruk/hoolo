@@ -65,35 +65,6 @@ class ProviderPreferencePersistenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Settings.update_alarm_preferences(sound_enabled=True, snooze_minutes=0)
 
-    def test_codex_preferences_persist_allowlist_and_force_paid_fallback_off(self) -> None:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            env_path = Path(temp_dir) / ".env"
-            project_root = Path(temp_dir) / "project"
-            project_root.mkdir()
-            env_path.write_text(
-                "HOOLO_GEMINI_API_KEY=keep-secret\nHOOLO_CODEX_ALLOW_API_BILLING=true\n",
-                encoding="utf-8",
-            )
-            with (
-                patch("config.settings.ENV_PATH", env_path),
-                patch.dict(os.environ, {}, clear=True),
-            ):
-                updated = Settings.update_codex_preferences(
-                    enabled=True,
-                    allowed_roots=[str(project_root), str(project_root)],
-                )
-
-            saved = env_path.read_text(encoding="utf-8")
-            self.assertIn("HOOLO_GEMINI_API_KEY=keep-secret", saved)
-            self.assertEqual(saved.count("HOOLO_CODEX_ALLOWED_ROOTS="), 1)
-            self.assertIn(f"HOOLO_CODEX_ALLOWED_ROOTS={project_root.resolve()}", saved)
-            self.assertIn("HOOLO_CODEX_ALLOW_API_BILLING=false", saved)
-            self.assertTrue(updated.codex_enabled)
-            self.assertFalse(updated.codex_allow_api_billing)
-
-        with self.assertRaises(ValueError):
-            Settings.update_codex_preferences(enabled=True, allowed_roots=[])
-
     def test_live_model_preferences_are_independent_and_preserve_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             env_path = Path(temp_dir) / ".env"

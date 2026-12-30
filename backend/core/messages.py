@@ -32,15 +32,6 @@ _CATALOG: dict[str, tuple[str, str]] = {
     "job.not_cancellable": ("İptal edilebilir iş bulunamadı.", "There is nothing to cancel."),
     "clock.timeout": ("Alarmlar zamanında okunamadı.", "The alarms could not be read in time."),
     "clock.failed": ("Alarmlar okunamadı.", "The alarms could not be read."),
-    "long_task.not_found": ("Uzun görev bulunamadı.", "That task was not found."),
-    "long_task.not_cancellable": (
-        "İptal edilebilir uzun görev bulunamadı.",
-        "There is no running task to cancel.",
-    ),
-    "long_task.question_gone": (
-        "Bu soru artık yanıt beklemiyor.",
-        "This question is no longer waiting for an answer.",
-    ),
     "live.unknown_tool": ("Bilinmeyen araç.", "Unknown tool."),
     "live.tool_failed": (
         "Hata: Araç beklenmeyen bir nedenle çalıştırılamadı.",

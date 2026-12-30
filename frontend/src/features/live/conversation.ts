@@ -19,7 +19,7 @@ const END_COMMAND = /konuşmayı bitir|canlı konuşmayı kapat|end (the|this) (
 const MUTE_COMMAND =
   /mikrofonu kapat|(^|[\s,.])sus([\s,.!]|$)|mute (the|your|my) microphone|stop listening/
 
-export type VoiceCommand = 'end' | 'mute' | null
+type VoiceCommand = 'end' | 'mute' | null
 
 export const voiceCommand = (spoken: string): VoiceCommand => {
   const text = spoken.toLocaleLowerCase('tr-TR').trim()

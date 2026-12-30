@@ -13,7 +13,7 @@ from typing import Any
 
 from core.runtime_paths import resource_root
 from desktop import DesktopError, windows
-from desktop.system import run_hidden
+from desktop.system import run_hidden, script_command
 
 AUTOMATION_SCRIPT = resource_root() / "scripts" / "desktop_automation.ps1"
 CLOCK_APP = "shell:AppsFolder\\Microsoft.WindowsAlarms_8wekyb3d8bbwe!App"
@@ -44,19 +44,8 @@ def _clean(value: str, limit: int) -> str:
 
 class WindowsDesktopCapability:
     def _run(self, *arguments: str, timeout_seconds: float = 8) -> Result:
-        command = [
-            "powershell.exe",
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-File",
-            str(AUTOMATION_SCRIPT),
-            *arguments,
-        ]
         try:
-            completed = run_hidden(command, timeout_seconds)
+            completed = run_hidden(script_command(AUTOMATION_SCRIPT, *arguments), timeout_seconds)
         except DesktopError:
             return _failure("automation_timeout", "Masaüstü otomasyonu zaman aşımına uğradı.")
         if completed.returncode != 0:

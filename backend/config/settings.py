@@ -1,8 +1,4 @@
-"""
-config/settings.py — Tip güvenli uygulama ayarları.
-
-Öncelik sırası: env var > api_keys.json > varsayılan değer
-"""
+"""All settings. An environment variable or `.env` line beats the saved file, which beats the default."""
 
 from __future__ import annotations
 
@@ -13,7 +9,6 @@ import re
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
 
 from dotenv import load_dotenv
 
@@ -155,17 +150,12 @@ class Settings:
     clipboard_history_enabled: bool = False
     screen_control_enabled: bool = False
     update_check_enabled: bool = False
-    assistant_name: str = "Hoolo"
     debug_mode: bool = False
     websocket_token: str = ""
     enable_shell_tool: bool = False
     screen_capture_policy: str = "ask"  # ask | deny
     private_apps: str = "1Password, Bitwarden, KeePass, LastPass, Dashlane, Proton Pass, NordPass"
     speaking_style: str = "friendly"  # friendly | formal | playful
-    codex_enabled: bool = False
-    codex_allowed_roots: str = ""
-    codex_model: str = "gpt-5.6-terra"
-    codex_allow_api_billing: bool = False
 
     # ── İç kullanım (kayıt dışı) ───────────────────────────────────────────
     _db_path: str = field(default="", init=False, repr=False)
@@ -263,20 +253,6 @@ class Settings:
 
     # ── Kaydetme ───────────────────────────────────────────────────────────
 
-    def save(self) -> None:
-        """Mevcut ayarları api_keys.json'a yaz."""
-        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        serialized = asdict(self)
-        for field_name, secret_name in SECRET_FIELD_TARGETS.items():
-            value = serialized.pop(field_name, "")
-            if value:
-                write_secret(secret_name, value)
-        data = {k: v for k, v in serialized.items() if not k.startswith("_")}
-        CONFIG_FILE.write_text(
-            json.dumps(data, indent=2, ensure_ascii=False),
-            encoding="utf-8",
-        )
-
     @classmethod
     def migrate_legacy_secrets(cls) -> tuple[str, ...]:
         """Move plaintext legacy values after verified Credential Manager writes."""
@@ -294,13 +270,6 @@ class Settings:
             if existed and not legacy_path.exists():
                 migrated.append(secret_name)
         return tuple(dict.fromkeys(migrated))
-
-    def update(self, **kwargs: Any) -> None:
-        """Birden fazla ayarı güncelle ve kaydet."""
-        for key, value in kwargs.items():
-            if hasattr(self, key) and not key.startswith("_"):
-                setattr(self, key, value)
-        self.save()
 
     @classmethod
     def _persist(cls, values: Mapping[str, str | int | bool]) -> Settings:
@@ -458,35 +427,6 @@ class Settings:
         # A value left in the process environment would hide the vault entry.
         os.environ.pop(f"HOOLO_{field_name.upper()}", None)
         return cls.load()
-
-    @classmethod
-    def update_codex_preferences(cls, *, enabled: bool, allowed_roots: list[str]) -> Settings:
-        """Persist the bounded Codex worker policy without enabling API billing."""
-        if not isinstance(enabled, bool):
-            raise ValueError("Codex etkinlik tercihi boolean olmalıdır.")
-        normalized: list[str] = []
-        for value in allowed_roots:
-            if not isinstance(value, str) or not value.strip():
-                raise ValueError("Codex proje kökleri boş olmayan metinler olmalıdır.")
-            try:
-                root = Path(value).expanduser().resolve(strict=True)
-            except (OSError, RuntimeError) as exc:
-                raise ValueError("Codex proje kökü mevcut olmalıdır.") from exc
-            if not root.is_dir():
-                raise ValueError("Codex proje kökü bir klasör olmalıdır.")
-            if str(root) not in normalized:
-                normalized.append(str(root))
-        if enabled and not normalized:
-            raise ValueError("Codex etkinleştirilirken en az bir proje kökü gereklidir.")
-        return cls._persist(
-            {
-                "codex_enabled": enabled,
-                "codex_allowed_roots": os.pathsep.join(normalized),
-                "codex_allow_api_billing": False,
-            }
-        )
-
-    # ── Yardımcılar ────────────────────────────────────────────────────────
 
     def to_dict(self) -> dict:
         """Tool registry'nin config kontrolü için."""

@@ -20,8 +20,7 @@ def running_agent(llm: Any) -> HooloAgent:
     agent._llm, agent._tts = llm, RecordingTTS()
     agent._context_builder = ContextBuilder(4096)
     agent._voice = VoiceController(agent._tts)
-    agent._session_id = sessions.create_session("test")
-    agent._session = Session(llm, agent._tts, agent._context_builder, agent._session_id, agent._voice)
+    agent._session = Session(llm, agent._tts, agent._context_builder, sessions.create_session("test"), agent._voice)
     return agent
 
 
@@ -63,8 +62,8 @@ def test_an_answer_can_be_stopped_and_the_next_message_works(isolated_db: Path) 
         await agent.handle_command("cancel")
         await asyncio.wait_for(waiting, 1)
         await agent.send_text("devam")
-        assert agent._session_id is not None
-        return sessions.get_session_messages(agent._session_id)
+        assert agent._session is not None and agent._session.session_id is not None
+        return sessions.get_session_messages(agent._session.session_id)
 
     saved = asyncio.run(scenario())
     assert [message["content"] for message in saved] == ["uzun iş", "devam", "tamam"]

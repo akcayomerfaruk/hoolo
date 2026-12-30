@@ -67,7 +67,7 @@ const mean = (items: Hop[], part: keyof Hop) =>
   items.reduce((sum, hop) => sum + hop[part], 0) / Math.max(1, items.length)
 
 /** A sharp crack that is gone at once, without the low tones of a knock or a voice. */
-export const isCrack = (before: Hop[], sound: Hop[]) => {
+const isCrack = (before: Hop[], sound: Hop[]) => {
   const peak = Math.max(...sound.map((hop) => hop.high))
   const loudest = sound.findIndex((hop) => hop.high === peak)
   const attack = sound.slice(0, loudest + hops(16))

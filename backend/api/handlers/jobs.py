@@ -5,10 +5,10 @@ from __future__ import annotations
 import asyncio
 from typing import Annotated, Any, Literal
 
-from pydantic import ConfigDict, Field
+from pydantic import Field
 
-from actions.scheduled_tasks import cancel_scheduled_task, update_scheduled_task
-from api.protocol import Context, Identifier, Payload, Request, RequestError, Router
+from actions.scheduled_tasks import cancel_scheduled_task
+from api.protocol import Context, Identifier, Request, RequestError, Router
 from core.bus import bus
 from core.desktop_capabilities import desktop_capability
 from core.messages import msg
@@ -32,20 +32,6 @@ class JobCreate(Request):
     job_payload: dict[str, Any] = Field(default_factory=dict)
     run_at_utc: str
     timezone: str
-
-
-class JobChanges(Payload):
-    model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
-
-    title: str | None = None
-    job_payload: dict[str, Any] | None = None
-    run_at_utc: str | None = None
-    timezone: str | None = None
-
-
-class JobUpdate(Request):
-    job_id: Identifier
-    changes: JobChanges
 
 
 class JobCancel(Request):
@@ -76,24 +62,6 @@ async def create(context: Context, data: JobCreate) -> None:
     )
     await context.reply("jobs.create.result", job=job)
     await context.broadcast("job.created", job=job)
-
-
-@jobs_router.on("jobs.update")
-async def update(context: Context, data: JobUpdate) -> None:
-    changes = data.changes
-    if not changes.model_fields_set:
-        raise RequestError(msg("request.invalid"))
-    job = await update_scheduled_task(
-        data.job_id,
-        title=changes.title,
-        payload=changes.job_payload,
-        run_at=changes.run_at_utc,
-        timezone_name=changes.timezone,
-    )
-    if job is None:
-        raise RequestError(msg("job.not_found"))
-    await context.reply("jobs.update.result", job=job)
-    await context.broadcast("job.updated", job=job)
 
 
 @jobs_router.on("jobs.cancel")

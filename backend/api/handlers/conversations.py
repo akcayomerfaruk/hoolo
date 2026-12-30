@@ -11,7 +11,7 @@ from api.protocol import Context, Request, RequestError, Router
 from api.runtime import state
 from core.bus import bus
 from core.messages import msg
-from memory.sessions import SessionManager, export_session, rename_session, search_sessions
+from memory import sessions
 
 router = Router(error_type="conversation.history.error")
 
@@ -51,22 +51,22 @@ async def start_temporary(_context: Context, data: Request) -> None:
 
 @router.on("conversation.history.list")
 async def list_history(context: Context, data: HistoryList) -> None:
-    sessions = await asyncio.to_thread(SessionManager.list_sessions, data.limit)
-    for session in sessions:
+    found = await asyncio.to_thread(sessions.list_sessions, data.limit)
+    for session in found:
         session["is_active"] = session["id"] == state.active_session_id
     await context.reply(
         "conversation.history.list.result",
         active_session_id=state.active_session_id,
-        sessions=sessions,
+        sessions=found,
     )
 
 
 @router.on("conversation.history.get")
 async def get_history(context: Context, data: SessionRequest) -> None:
-    session = await asyncio.to_thread(SessionManager.get_session, data.session_id)
+    session = await asyncio.to_thread(sessions.get_session, data.session_id)
     if session is None:
         raise RequestError(msg("conversation.not_found"))
-    messages = await asyncio.to_thread(SessionManager.get_session_messages, data.session_id)
+    messages = await asyncio.to_thread(sessions.get_session_messages, data.session_id)
     session["is_active"] = data.session_id == state.active_session_id
     await context.reply(
         "conversation.history.get.result",
@@ -78,15 +78,15 @@ async def get_history(context: Context, data: SessionRequest) -> None:
 
 @router.on("conversation.history.search")
 async def search_history(context: Context, data: HistorySearch) -> None:
-    sessions = await asyncio.to_thread(search_sessions, data.query)
-    for session in sessions:
+    found = await asyncio.to_thread(sessions.search_sessions, data.query)
+    for session in found:
         session["is_active"] = session["id"] == state.active_session_id
-    await context.reply("conversation.history.search.result", query=data.query, sessions=sessions)
+    await context.reply("conversation.history.search.result", query=data.query, sessions=found)
 
 
 @router.on("conversation.history.rename")
 async def rename_history(context: Context, data: SessionRename) -> None:
-    title = await asyncio.to_thread(rename_session, data.session_id, data.title)
+    title = await asyncio.to_thread(sessions.rename_session, data.session_id, data.title)
     if title is None:
         raise RequestError(msg("conversation.not_found"))
     await context.reply("conversation.history.rename.result", session_id=data.session_id, title=title)
@@ -94,7 +94,7 @@ async def rename_history(context: Context, data: SessionRename) -> None:
 
 @router.on("conversation.history.export")
 async def export_history(context: Context, data: SessionRequest) -> None:
-    exported = await asyncio.to_thread(export_session, data.session_id)
+    exported = await asyncio.to_thread(sessions.export_session, data.session_id)
     if exported is None:
         raise RequestError(msg("conversation.not_found"))
     await context.reply("conversation.history.export.result", filename=exported[0], content=exported[1])
@@ -104,12 +104,12 @@ async def export_history(context: Context, data: SessionRequest) -> None:
 async def delete_history(context: Context, data: SessionRequest) -> None:
     if data.session_id == state.active_session_id:
         raise RequestError(msg("conversation.active"))
-    if not await asyncio.to_thread(SessionManager.delete_session, data.session_id):
+    if not await asyncio.to_thread(sessions.delete_session, data.session_id):
         raise RequestError(msg("conversation.not_found"))
     await context.reply("conversation.history.delete.result", session_id=data.session_id)
 
 
 @router.on("conversation.history.clear")
 async def clear_history(context: Context, data: Request) -> None:
-    deleted = await asyncio.to_thread(SessionManager.delete_completed_sessions)
+    deleted = await asyncio.to_thread(sessions.delete_completed_sessions)
     await context.reply("conversation.history.clear.result", deleted_count=deleted)

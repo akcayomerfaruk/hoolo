@@ -1,36 +1,13 @@
 import { useState } from 'react'
 
-import type { LongTask } from '../../core/types'
 import { formatMoment, t } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 import { Button, Field, IconButton, TextInput } from '../../ui/controls'
 import { DateTimeInput } from '../../ui/dates'
 import { ConfirmDialog, Dialog } from '../../ui/Dialog'
 import { Icon } from '../../ui/Icon'
-import { Badge, Card, EmptyState, Meter, Page } from '../../ui/layout'
-import { Markdown } from '../chat/Markdown'
-import {
-  activityStore,
-  answerTask,
-  cancelJob,
-  cancelTask,
-  createReminder,
-  loadClockAlarms,
-  loadTask,
-} from './store'
-
-const TASK_STATUS: Record<
-  LongTask['status'],
-  { label: MessageKey; tone: 'neutral' | 'success' | 'warning' | 'danger' | 'accent' }
-> = {
-  queued: { label: 'task.queued', tone: 'neutral' },
-  running: { label: 'task.running', tone: 'accent' },
-  waiting_for_user: { label: 'task.waiting', tone: 'warning' },
-  paused: { label: 'task.paused', tone: 'neutral' },
-  completed: { label: 'task.completed', tone: 'success' },
-  failed: { label: 'task.failed', tone: 'danger' },
-  cancelled: { label: 'task.cancelled', tone: 'neutral' },
-}
+import { Badge, Card, EmptyState, Page } from '../../ui/layout'
+import { activityStore, cancelJob, createReminder, loadClockAlarms } from './store'
 
 const at = (days: number, hour: number) => {
   const date = new Date()
@@ -116,86 +93,9 @@ function ReminderDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-function TaskCard({ task }: { task: LongTask }) {
-  const [open, setOpen] = useState(false)
-  const [answer, setAnswer] = useState('')
-  const status = TASK_STATUS[task.status]
-  const active = ['queued', 'running', 'waiting_for_user', 'paused'].includes(task.status)
-
-  return (
-    <article className="task">
-      <header>
-        <div>
-          <h3>{task.title}</h3>
-          <p>{formatMoment(task.created_at)}</p>
-        </div>
-        <Badge tone={status.tone}>{t(status.label)}</Badge>
-      </header>
-      {task.status === 'running' && task.progress?.percent != null && (
-        <Meter value={task.progress.percent} label={t('task.progress')} />
-      )}
-      {task.status === 'waiting_for_user' && (
-        <form
-          className="task-question"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void answerTask(task, answer).then(() => setAnswer(''))
-          }}
-        >
-          <p>{task.pending_question}</p>
-          <TextInput
-            value={answer}
-            aria-label={t('task.answer')}
-            onChange={(event) => setAnswer(event.target.value)}
-          />
-          <Button variant="primary" type="submit" disabled={!answer.trim()}>
-            {t('task.answer')}
-          </Button>
-        </form>
-      )}
-      {task.last_error && task.status === 'failed' && (
-        <p className="field-error">{task.last_error}</p>
-      )}
-      {open && (
-        <div className="task-details">
-          <p>{task.objective}</p>
-          {task.steps?.map((step) => (
-            <p key={step.id}>
-              <strong>{step.title}</strong> {step.summary}
-            </p>
-          ))}
-          {task.output_summary && <Markdown content={task.output_summary} />}
-        </div>
-      )}
-      <footer>
-        <Button
-          variant="quiet"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open)
-            if (!open) void loadTask(task.id).catch(() => undefined)
-          }}
-        >
-          {t(open ? 'common.less' : 'common.details')}
-        </Button>
-        {active && (
-          <Button
-            variant="quiet"
-            disabled={task.cancel_requested}
-            onClick={() => void cancelTask(task.id)}
-          >
-            {t('common.cancel')}
-          </Button>
-        )}
-      </footer>
-    </article>
-  )
-}
-
 export function ActivityPage() {
-  const { jobs, tasks, alarms, alarmsError, alarmsLoading } = activityStore.useFields(
+  const { jobs, alarms, alarmsError, alarmsLoading } = activityStore.useFields(
     'jobs',
-    'tasks',
     'alarms',
     'alarmsError',
     'alarmsLoading',
@@ -237,20 +137,6 @@ export function ActivityPage() {
               </li>
             ))}
           </ul>
-        )}
-      </Card>
-
-      <Card title={t('activity.tasks')} description={t('activity.tasks_text')}>
-        {tasks.length === 0 ? (
-          <EmptyState icon="search" title={t('activity.no_tasks')}>
-            {t('activity.no_tasks_text')}
-          </EmptyState>
-        ) : (
-          <div className="task-list">
-            {tasks.map((task) => (
-              <TaskCard key={task.id} task={task} />
-            ))}
-          </div>
         )}
       </Card>
 

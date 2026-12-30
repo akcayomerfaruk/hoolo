@@ -17,7 +17,7 @@ from core.live_session import create_ephemeral_live_session
 from core.media_policy import detect_requested_media_service
 from core.messages import msg
 from core.tool_gateway import ConversationTrust, ToolGateway
-from memory.sessions import SessionManager
+from memory import sessions
 from providers.base import ToolCall
 
 logger = logging.getLogger(__name__)
@@ -137,9 +137,9 @@ async def append_transcript(context: Context, data: Transcript) -> None:
     message_id: int | None = None
     if session_id is not None:
         metadata = [{"kind": "live_interrupted"}] if data.interrupted else None
-        message_id = await asyncio.to_thread(SessionManager.add_message, session_id, data.role, text, metadata)
+        message_id = await asyncio.to_thread(sessions.add_message, session_id, data.role, text, metadata)
         if data.role == "user":
-            await asyncio.to_thread(SessionManager.set_title_from_first_user_message, session_id, text)
+            await asyncio.to_thread(sessions.set_title_from_first_user_message, session_id, text)
     await context.broadcast(
         f"message.{data.role}",
         content=text,
@@ -166,7 +166,7 @@ async def execute_tool(context: Context, data: ToolRequest) -> None:
     call = ToolCall(id=data.call_id, name=data.name, args=data.args)
     if session_id is not None:
         await asyncio.to_thread(
-            SessionManager.add_message,
+            sessions.add_message,
             session_id,
             "assistant",
             "",
@@ -179,7 +179,7 @@ async def execute_tool(context: Context, data: ToolRequest) -> None:
         result = msg("live.tool_failed")
     if session_id is not None:
         await asyncio.to_thread(
-            SessionManager.add_message,
+            sessions.add_message,
             session_id,
             "system",
             result,

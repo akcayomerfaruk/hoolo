@@ -121,23 +121,6 @@ def upsert_fact(
     return _row_to_fact(row)
 
 
-def get_fact(category: str, key: str) -> str | None:
-    """Read a record and update its usage metadata."""
-    db = get_db()
-    row = db.execute(
-        "SELECT id, value FROM facts WHERE category = ? AND key = ? AND sensitivity = 'normal'",
-        (category, key),
-    ).fetchone()
-    if row is None:
-        return None
-    db.execute(
-        "UPDATE facts SET last_access = CURRENT_TIMESTAMP, use_count = use_count + 1 WHERE id = ?",
-        (row["id"],),
-    )
-    db.commit()
-    return str(row["value"])
-
-
 def list_facts(*, category: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
     """Return records for the user-facing 'what Hoolo knows' view."""
     if category is not None and category not in FACT_CATEGORIES:
@@ -188,27 +171,11 @@ def update_fact(
     return _row_to_fact(row)
 
 
-def delete_fact(category: str, key: str) -> bool:
-    db = get_db()
-    cursor = db.execute("DELETE FROM facts WHERE category = ? AND key = ?", (category, key))
-    db.commit()
-    return cursor.rowcount > 0
-
-
 def delete_fact_by_id(fact_id: int) -> bool:
     db = get_db()
     cursor = db.execute("DELETE FROM facts WHERE id = ?", (fact_id,))
     db.commit()
     return cursor.rowcount > 0
-
-
-def clear_fact_category(category: str) -> int:
-    if category not in FACT_CATEGORIES:
-        raise ValueError("Hafıza kategorisi geçersiz.")
-    db = get_db()
-    cursor = db.execute("DELETE FROM facts WHERE category = ?", (category,))
-    db.commit()
-    return cursor.rowcount
 
 
 def _touch_results(results: list[dict[str, Any]]) -> None:
@@ -292,10 +259,6 @@ def get_hot_facts(min_priority: int = 4, token_limit: int = 500) -> str:
     return "\n".join(lines)
 
 
-def preview_delete_by_match(match_text: str, limit: int = 10) -> list[dict[str, Any]]:
-    return search_facts(match_text, limit=limit)
-
-
 def delete_by_match(match_text: str) -> str:
     matched = search_facts(match_text, limit=10)
     if not matched:
@@ -310,12 +273,3 @@ def delete_by_match(match_text: str) -> str:
     return (
         f"{len(deleted)} adet bilgi silindi: {', '.join(deleted)}" if deleted else "Silinecek eşleşen bilgi bulunamadı."
     )
-
-
-class FactsManager:
-    upsert_fact = staticmethod(upsert_fact)
-    get_fact = staticmethod(get_fact)
-    delete_fact = staticmethod(delete_fact)
-    search_facts = staticmethod(search_facts)
-    get_hot_facts = staticmethod(get_hot_facts)
-    delete_by_match = staticmethod(delete_by_match)

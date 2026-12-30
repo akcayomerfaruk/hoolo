@@ -16,7 +16,7 @@ export type ChatMessage = {
   interrupted?: boolean
 }
 
-export type Attachment = { key: string; name: string; id: string | null }
+type Attachment = { key: string; name: string; id: string | null }
 
 type ChatState = {
   sessions: Conversation[]
@@ -56,7 +56,7 @@ const now = () => new Date().toISOString()
 let localId = 0
 const newId = (prefix: string) => `${prefix}-${++localId}`
 
-export const toChatMessages = (stored: StoredMessage[]): ChatMessage[] =>
+const toChatMessages = (stored: StoredMessage[]): ChatMessage[] =>
   stored
     .filter((message) => message.content)
     .map((message) => ({
@@ -89,7 +89,7 @@ const isViewingActive = () => {
 
 // ── Conversations ─────────────────────────────────────────────────────────
 
-export const loadSessions = async () => {
+const loadSessions = async () => {
   const result = await client.request<{
     active_session_id: number | null
     sessions: Conversation[]

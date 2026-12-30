@@ -9,7 +9,7 @@ export const THEMES = [
   { id: 'crimson', swatches: ['#610120', '#A50035', '#DC1858', '#F67A8E'] },
 ] as const
 
-export type ThemeId = (typeof THEMES)[number]['id']
+type ThemeId = (typeof THEMES)[number]['id']
 
 const STORAGE_KEY = 'hoolo.theme'
 const isTheme = (value: string | null): value is ThemeId =>

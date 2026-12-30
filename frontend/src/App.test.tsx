@@ -234,15 +234,6 @@ describe('setup and settings', () => {
       },
       'data.summary': { folder: 'C:\\x', version: '1.0.0', database: 1, backups: 1, models: 1 },
       'memory.list': { facts: [] },
-      'personalization.get': {
-        profile: {
-          proactive_enabled: false,
-          quiet_start: '22:00',
-          quiet_end: '08:00',
-          proactive_frequency: 'low',
-          proactive_topics: [],
-        },
-      },
     })
     await openHoolo()
     for (const target of [

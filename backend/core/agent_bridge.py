@@ -54,11 +54,8 @@ class AgentBridge:
         if self._loop.is_running():
             self._loop.call_soon_threadsafe(function, argument)
 
-    def _on_user_message(
-        self, content: str, source: str = "ui", document_ids: list[str] | None = None, **_: object
-    ) -> None:
-        if source != "stt":
-            self._run(self._agent.send_text(content, document_ids))
+    def _on_user_message(self, content: str, document_ids: list[str] | None = None, **_: object) -> None:
+        self._run(self._agent.send_text(content, document_ids))
 
     def _on_command(self, command: str, enabled: bool | None = None) -> None:
         self._run(self._agent.handle_command(command, enabled=enabled))
@@ -66,56 +63,48 @@ class AgentBridge:
     def _on_settings_changed(self, settings: Settings) -> None:
         self._run(self._agent.apply_settings(settings))
 
-    def _on_new_conversation(self, request_id: str) -> None:
-        async def start() -> None:
-            try:
-                session_id = await self._agent.start_new_conversation()
-            except Exception:
-                logger.exception("Yeni sohbet başlatılamadı.")
-                self._bus.emit(
-                    "conversation.new.failed", request_id=request_id, message=msg("conversation.start_failed")
-                )
-            else:
-                self._bus.emit("conversation.new.succeeded", request_id=request_id, session_id=session_id)
+    def _request(
+        self, event: str, request_id: str, work: Coroutine[Any, Any, dict[str, Any] | None], failure: str
+    ) -> None:
+        """Work on the agent's loop and tell the window that asked how it went."""
 
-        if not self._run(start()):
-            self._bus.emit("conversation.new.failed", request_id=request_id, message=msg("agent.not_ready"))
-
-    def _on_resume_conversation(self, request_id: str, session_id: int) -> None:
         def failed(message: str) -> None:
-            self._bus.emit("conversation.resume.failed", request_id=request_id, message=message)
+            self._bus.emit(f"{event}.failed", request_id=request_id, message=message)
 
-        async def resume() -> None:
+        async def answer() -> None:
             try:
-                found = await self._agent.resume_conversation(session_id)
+                details = await work
             except Exception:
-                logger.exception("Sohbete devam edilemedi.")
-                failed(msg("conversation.resume_failed"))
+                logger.exception("İstek tamamlanamadı: %s", event)
+                failed(failure)
                 return
-            if found:
-                self._bus.emit("conversation.resume.succeeded", request_id=request_id, session_id=session_id)
-            else:
+            if details is None:
                 failed(msg("conversation.not_found"))
+            else:
+                self._bus.emit(f"{event}.succeeded", request_id=request_id, **details)
 
-        if not self._run(resume()):
+        if not self._run(answer()):
+            work.close()
             failed(msg("agent.not_ready"))
 
-    def _on_temporary_conversation(self, request_id: str) -> None:
-        async def start() -> None:
-            try:
-                await self._agent.start_temporary_conversation()
-            except Exception:
-                logger.exception("Geçici sohbet başlatılamadı.")
-                self._bus.emit(
-                    "conversation.temporary.failed",
-                    request_id=request_id,
-                    message=msg("conversation.start_failed"),
-                )
-            else:
-                self._bus.emit("conversation.temporary.succeeded", request_id=request_id)
+    def _on_new_conversation(self, request_id: str) -> None:
+        async def start() -> dict[str, Any]:
+            return {"session_id": await self._agent.start_new_conversation()}
 
-        if not self._run(start()):
-            self._bus.emit("conversation.temporary.failed", request_id=request_id, message=msg("agent.not_ready"))
+        self._request("conversation.new", request_id, start(), msg("conversation.start_failed"))
+
+    def _on_resume_conversation(self, request_id: str, session_id: int) -> None:
+        async def resume() -> dict[str, Any] | None:
+            return {"session_id": session_id} if await self._agent.resume_conversation(session_id) else None
+
+        self._request("conversation.resume", request_id, resume(), msg("conversation.resume_failed"))
+
+    def _on_temporary_conversation(self, request_id: str) -> None:
+        async def start() -> dict[str, Any]:
+            await self._agent.start_temporary_conversation()
+            return {}
+
+        self._request("conversation.temporary", request_id, start(), msg("conversation.start_failed"))
 
     def _on_alarm_response(self, request_id: str, job_id: str, action: str, snooze_minutes: int = 10) -> None:
         async def respond() -> None:

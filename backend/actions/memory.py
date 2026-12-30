@@ -4,7 +4,7 @@ from typing import Any
 
 from actions import tool
 from core.messages import text
-from memory.facts import delete_by_match, preview_delete_by_match, search_facts, upsert_fact
+from memory.facts import delete_by_match, search_facts, upsert_fact
 
 
 def _memory_write_summary(args: dict[str, Any]) -> str:
@@ -14,7 +14,7 @@ def _memory_write_summary(args: dict[str, Any]) -> str:
 
 def _memory_delete_summary(args: dict[str, Any]) -> str:
     match_text = str(args.get("match_text", ""))
-    matches = preview_delete_by_match(match_text, limit=10)
+    matches = search_facts(match_text, limit=10)
     if not matches:
         return text(f"'{match_text}' için silinecek bilgi yok.", f"Nothing to forget about '{match_text}'.")
     rendered = "; ".join(f"[{item['category']}] {item['key']}: {str(item['value'])[:120]}" for item in matches)

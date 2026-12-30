@@ -5,7 +5,7 @@ import type { FigureKind } from './Figure'
 type Look = { kind: FigureKind; picture?: string | null }
 
 /** A little longer than the greeting in companion.css. */
-export const GREETING_MS = 1_700
+const GREETING_MS = 1_700
 
 /** The look that was shown before, for as long as the new one arrives and greets. */
 export function useArrival({ kind, picture }: Look, alive: boolean): Look | null {

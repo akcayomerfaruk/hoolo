@@ -75,7 +75,7 @@ def test_new_settings_replace_providers_without_losing_the_conversation(isolated
         tts, stt = RecordingTTS(), QueueSTT()
         agent._llm, agent._stt, agent._tts = old_llm, stt, tts
         agent._voice = VoiceController(tts)
-        agent._session = Session(old_llm, tts, ContextBuilder(4096), None, agent._voice, persist=False)
+        agent._session = Session(old_llm, tts, ContextBuilder(4096), None, agent._voice)
         await agent.send_text("birinci")
 
         new_tts, new_stt = RecordingTTS(), QueueSTT()

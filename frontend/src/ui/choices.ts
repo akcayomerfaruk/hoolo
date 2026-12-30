@@ -11,7 +11,7 @@ export type Choice = {
   onlyFound?: boolean
 }
 
-export type Searchable = { choice: Choice; label: string; names: string }
+type Searchable = { choice: Choice; label: string; names: string }
 
 /** Nobody writes the marks in ‘Ewa Beach or Coeur d’Alene the way the list does. */
 const plain = (text: string) => fold(text).replace(/['‘’ʻʼ`]/g, '')

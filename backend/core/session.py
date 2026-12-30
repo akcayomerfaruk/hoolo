@@ -1,9 +1,4 @@
-"""
-core/session.py — Tek konuşma oturumu.
-
-Bir Session başlar → kullanıcı mesajları alır → LLM'e gönderir
-→ tool call'ları çalıştırır → yanıtı TTS'e iletir → kapanır.
-"""
+"""One conversation: asks the AI, runs the tools it wants and passes the answer on."""
 
 from __future__ import annotations
 
@@ -21,7 +16,7 @@ from core.tool_gateway import ConversationTrust, ToolGateway
 from core.tool_permissions import tool_execution_manager, tool_permission_manager
 from core.voice import VoiceController
 from documents.library import Document, with_documents
-from memory.sessions import SessionManager
+from memory import sessions
 from memory.tool_audit import record_tool_audit
 from providers.base import LLMProvider, ProviderError, TTSProvider
 
@@ -44,7 +39,6 @@ class Session:
         context_builder: ContextBuilder,
         session_id: int | None,
         voice: VoiceController,
-        persist: bool = True,
     ) -> None:
         """
         Session nesnesini başlatır.
@@ -60,7 +54,6 @@ class Session:
         self.context_builder = context_builder
         self.session_id = session_id
         self.voice = voice
-        self.persist = persist
         self._trust = ConversationTrust()
         self._messages: list[dict[str, Any]] = []  # Mevcut oturum mesajları
 
@@ -78,9 +71,7 @@ class Session:
             if message["role"] in {"user", "assistant"} and message["content"]
         ]
 
-    async def process_message(
-        self, user_input: str, *, source: str = "ui", documents: list[Document] | None = None
-    ) -> None:
+    async def process_message(self, user_input: str, *, documents: list[Document] | None = None) -> None:
         """
         Kullanıcı mesajını işle:
         1. Mesajı geçmişe ekle + DB'ye kaydet
@@ -106,25 +97,14 @@ class Session:
             question = with_documents(user_text, documents, int(min(limit, MAX_DOCUMENT_CHARACTERS)))
             user_text = f"{user_text}\n\n📎 {', '.join(document.name for document in documents)}"
         self._messages.append({"role": "user", "content": question})
-        user_message_id = (
-            SessionManager.add_message(self.session_id, "user", user_text) if self.persist and self.session_id else None
-        )
-        if self.persist and self.session_id:
-            SessionManager.set_title_from_first_user_message(self.session_id, user_text)
+        user_message_id = sessions.add_message(self.session_id, "user", user_text) if self.session_id else None
+        if self.session_id:
+            sessions.set_title_from_first_user_message(self.session_id, user_text)
         logger.info(
             "Kullanıcı mesajı kaydedildi (oturum #%s, mesaj #%s).",
             self.session_id,
             user_message_id,
         )
-        if source == "stt":
-            bus.emit(
-                "message.user",
-                content=user_text,
-                source="stt",
-                session_id=self.session_id,
-                message_id=user_message_id,
-            )
-
         last_response_text = ""
         execution_cache: dict[str, str] = {}
         requested_media_service = detect_requested_media_service(user_input)
@@ -135,9 +115,7 @@ class Session:
             for _iteration in range(self.MAX_TOOL_ITERATIONS):
                 # External RSS metadata must not trigger a follow-up tool call.
                 active_tools = [] if restrict_tools_after_research else tool_registry.get_active_schemas()
-                system_prompt = self.context_builder.build_system_prompt(
-                    tool_schemas=active_tools,
-                )
+                system_prompt = self.context_builder.build_system_prompt()
 
                 request_started = time.perf_counter()
                 try:
@@ -183,8 +161,8 @@ class Session:
                 serialized_tool_calls = [{"id": tc.id, "name": tc.name, "args": tc.args} for tc in response.tool_calls]
                 if any(tc.name in {"research_briefing", "gmail_digest"} for tc in response.tool_calls):
                     restrict_tools_after_research = True
-                if self.persist and self.session_id:
-                    SessionManager.add_message(self.session_id, "assistant", response.text or "", serialized_tool_calls)
+                if self.session_id:
+                    sessions.add_message(self.session_id, "assistant", response.text or "", serialized_tool_calls)
                 tool_results: list[dict[str, Any]] = []
                 for tc in response.tool_calls:
                     result = await self._execute_tool_call(
@@ -193,8 +171,8 @@ class Session:
                         requested_media_service=requested_media_service,
                     )
                     tool_results.append({"tool_call_id": tc.id, "content": result})
-                    if self.persist and self.session_id:
-                        SessionManager.add_message(
+                    if self.session_id:
+                        sessions.add_message(
                             self.session_id,
                             "system",
                             str(result),
@@ -217,11 +195,7 @@ class Session:
             # Final yanıt belirleme
             final_text = last_response_text or text("Tamam.", "Done.")
             self._messages.append({"role": "assistant", "content": final_text})
-            message_id = (
-                SessionManager.add_message(self.session_id, "assistant", final_text)
-                if self.persist and self.session_id
-                else None
-            )
+            message_id = sessions.add_message(self.session_id, "assistant", final_text) if self.session_id else None
             logger.info(
                 "Hoolo yanıtı kaydedildi (oturum #%s, mesaj #%s).",
                 self.session_id,
@@ -253,7 +227,7 @@ class Session:
         requested_media_service: MediaService | None = None,
     ) -> str:
         """Delegate tool policy and execution to the shared gateway."""
-        if not self.persist and tool_call.name == "save_memory":
+        if self.session_id is None and tool_call.name == "save_memory":
             return "Geçici sohbet kalıcı hafıza oluşturamaz."
         return await ToolGateway(
             session_id=self.session_id,

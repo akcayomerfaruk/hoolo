@@ -13,24 +13,13 @@ def sent(websocket: AsyncMock) -> list[dict]:
 
 
 class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
-    async def test_memory_crud_and_personalization_are_correlated(self) -> None:
+    async def test_memory_crud_is_correlated(self) -> None:
         websocket = AsyncMock()
         fact = {"id": 7, "category": "preference", "key": "kahve", "value": "şekersiz", "priority": 4}
-        settings = {
-            "automatic_memory_enabled": False,
-            "proactive_enabled": True,
-            "quiet_start": "22:00",
-            "quiet_end": "08:00",
-            "proactive_frequency": "daily",
-            "proactive_topics": ["gündem"],
-        }
         with (
             patch("api.handlers.memory.list_facts", return_value=[fact]) as list_items,
             patch("api.handlers.memory.update_fact", return_value=fact) as update,
             patch("api.handlers.memory.delete_fact_by_id", return_value=True) as delete,
-            patch("api.handlers.memory.clear_fact_category", return_value=2) as clear,
-            patch("api.handlers.memory.get_personalization_settings", return_value=settings),
-            patch("api.handlers.memory.update_personalization_settings", return_value=settings) as update_settings,
             patch("api.connection.manager.send", new=AsyncMock()) as send,
             patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
@@ -52,54 +41,19 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             await dispatch(
                 websocket, {"type": "memory.delete", "payload": {"request_id": "memory-delete-1", "fact_id": 7}}
             )
-            await dispatch(
-                websocket,
-                {
-                    "type": "memory.clear_category",
-                    "payload": {"request_id": "memory-clear-1", "category": "preference"},
-                },
-            )
-            await dispatch(
-                websocket, {"type": "personalization.get", "payload": {"request_id": "personalization-get-1"}}
-            )
-            await dispatch(
-                websocket,
-                {
-                    "type": "personalization.update",
-                    "payload": {
-                        "request_id": "personalization-update-1",
-                        "proactive_enabled": True,
-                        "quiet_start": "22:00",
-                        "quiet_end": "08:00",
-                        "proactive_frequency": "daily",
-                        "proactive_topics": ["gündem"],
-                    },
-                },
-            )
 
         list_items.assert_called_once_with(limit=500)
         update.assert_called_once_with(7, category="preference", key="kahve", value="şekersiz", priority=4)
         delete.assert_called_once_with(7)
-        clear.assert_called_once_with("preference")
-        update_settings.assert_called_once_with(
-            proactive_enabled=True,
-            quiet_start="22:00",
-            quiet_end="08:00",
-            proactive_frequency="daily",
-            proactive_topics=["gündem"],
-        )
         self.assertEqual(
             [call.args[1]["type"] for call in send.await_args_list],
             [
                 "memory.list.result",
                 "memory.update.result",
                 "memory.delete.result",
-                "memory.clear_category.result",
-                "personalization.result",
-                "personalization.update.result",
             ],
         )
-        self.assertEqual(broadcast.await_count, 4)
+        self.assertEqual(broadcast.await_count, 2)
 
     async def test_research_preferences_are_correlated(self) -> None:
         websocket = AsyncMock()
@@ -108,7 +62,6 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.handlers.memory.get_research_preferences", return_value=preferences),
             patch("api.handlers.memory.update_research_preferences", return_value=preferences) as update,
             patch("api.connection.manager.send", new=AsyncMock()) as send,
-            patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
             await dispatch(websocket, {"type": "research.preferences.get", "payload": {"request_id": "research-1"}})
             await dispatch(
@@ -122,9 +75,6 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             [call.args[1]["type"] for call in send.await_args_list],
             ["research.preferences.result", "research.preferences.update.result"],
-        )
-        broadcast.assert_awaited_once_with(
-            {"type": "research.preferences.updated", "payload": {"preferences": preferences}}
         )
 
     async def test_alarm_preferences_are_validated_and_returned(self) -> None:
@@ -243,14 +193,12 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         send.assert_awaited_once()
         self.assertEqual(send.await_args.args[1]["type"], "jobs.error")
 
-    async def test_jobs_list_update_and_cancel_are_correlated(self) -> None:
+    async def test_jobs_list_and_cancel_are_correlated(self) -> None:
         websocket = AsyncMock()
         scheduled = {"id": "job-1", "status": "scheduled"}
-        updated = {"id": "job-1", "status": "scheduled", "title": "Yeni"}
         cancelled = {"id": "job-1", "status": "cancelled"}
         with (
             patch("api.handlers.jobs.list_jobs", return_value=[scheduled]) as list_items,
-            patch("api.handlers.jobs.update_scheduled_task", new=AsyncMock(return_value=updated)) as update,
             patch("api.handlers.jobs.cancel_scheduled_task", new=AsyncMock(return_value=cancelled)) as cancel,
             patch("api.connection.manager.send", new=AsyncMock()) as send,
             patch("api.connection.manager.broadcast", new=AsyncMock()),
@@ -265,113 +213,16 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             await dispatch(
                 websocket,
                 {
-                    "type": "jobs.update",
-                    "payload": {"request_id": "jobs-update-1", "job_id": "job-1", "changes": {"title": "Yeni"}},
-                },
-            )
-            await dispatch(
-                websocket,
-                {
                     "type": "jobs.cancel",
                     "payload": {"request_id": "jobs-cancel-1", "job_id": "job-1"},
                 },
             )
 
         list_items.assert_called_once_with(statuses=["scheduled"], limit=20)
-        update.assert_awaited_once()
         cancel.assert_awaited_once_with("job-1")
         self.assertEqual(
             [call.args[1]["type"] for call in send.await_args_list],
-            ["jobs.list.result", "jobs.update.result", "jobs.cancel.result"],
-        )
-
-    async def test_long_tasks_list_get_cancel_and_answer_are_correlated(self) -> None:
-        websocket = AsyncMock()
-        queued = {"id": "long-1", "status": "queued"}
-        detail = {"id": "long-1", "status": "waiting_for_user", "steps": [], "events": []}
-        cancelled = {"id": "long-1", "status": "cancelled"}
-        answered = {"id": "long-1", "status": "queued"}
-        with (
-            patch("api.handlers.long_tasks.list_long_jobs", return_value=[queued]) as list_items,
-            patch("api.handlers.long_tasks.get_long_job", return_value=detail) as get_item,
-            patch("api.handlers.long_tasks.request_long_job_cancel", return_value=cancelled) as cancel,
-            patch("api.handlers.long_tasks.answer_long_job_question", return_value=answered) as answer,
-            patch("api.connection.manager.send", new=AsyncMock()) as send,
-            patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
-        ):
-            await dispatch(
-                websocket,
-                {
-                    "type": "long_tasks.list",
-                    "payload": {"request_id": "long-list-1", "statuses": ["queued"], "limit": 20},
-                },
-            )
-            await dispatch(
-                websocket,
-                {
-                    "type": "long_tasks.get",
-                    "payload": {"request_id": "long-get-1", "job_id": "long-1"},
-                },
-            )
-            await dispatch(
-                websocket,
-                {
-                    "type": "long_tasks.cancel",
-                    "payload": {"request_id": "long-cancel-1", "job_id": "long-1"},
-                },
-            )
-            await dispatch(
-                websocket,
-                {
-                    "type": "long_tasks.answer",
-                    "payload": {
-                        "request_id": "long-answer-1",
-                        "job_id": "long-1",
-                        "question_id": "question-1",
-                        "answer": "Hoolo klasörü",
-                    },
-                },
-            )
-
-        list_items.assert_called_once_with(statuses=["queued"], limit=20)
-        get_item.assert_called_once_with("long-1", include_details=True)
-        cancel.assert_called_once_with("long-1")
-        answer.assert_called_once_with("long-1", "question-1", "Hoolo klasörü")
-        self.assertEqual(
-            [call.args[1]["type"] for call in send.await_args_list],
-            [
-                "long_tasks.list.result",
-                "long_tasks.get.result",
-                "long_tasks.cancel.result",
-                "long_tasks.answer.result",
-            ],
-        )
-        self.assertEqual(broadcast.await_count, 2)
-
-    async def test_long_tasks_reject_invalid_status_and_mismatched_answer(self) -> None:
-        websocket = AsyncMock()
-        with (
-            patch("api.handlers.long_tasks.list_long_jobs", side_effect=ValueError("Bilinmeyen durum")),
-            patch("api.handlers.long_tasks.answer_long_job_question", return_value=None),
-            patch("api.connection.manager.send", new=AsyncMock()) as send,
-        ):
-            await dispatch(
-                websocket,
-                {
-                    "type": "long_tasks.list",
-                    "payload": {"request_id": "bad-list", "statuses": ["unknown"], "limit": 20},
-                },
-            )
-            await dispatch(
-                websocket,
-                {
-                    "type": "long_tasks.answer",
-                    "payload": {"request_id": "bad-answer", "job_id": "long-1", "question_id": "q", "answer": "cevap"},
-                },
-            )
-
-        self.assertEqual(
-            [call.args[1]["type"] for call in send.await_args_list], ["long_tasks.error", "long_tasks.error"]
+            ["jobs.list.result", "jobs.cancel.result"],
         )
 
     async def test_spotify_authorization_returns_only_external_authorization_url(self) -> None:
@@ -436,8 +287,8 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
         with (
             patch.object(state, "active_session_id", 44),
-            patch("memory.sessions.SessionManager.add_message", return_value=901) as add_message,
-            patch("memory.sessions.SessionManager.set_title_from_first_user_message") as set_title,
+            patch("memory.sessions.add_message", return_value=901) as add_message,
+            patch("memory.sessions.set_title_from_first_user_message") as set_title,
             patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
             await dispatch(
@@ -516,7 +367,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(state, "active_session_id", 8),
-            patch("memory.sessions.SessionManager.list_sessions", return_value=sessions),
+            patch("memory.sessions.list_sessions", return_value=sessions),
         ):
             await dispatch(
                 websocket,
@@ -543,7 +394,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_history_get_rejects_unknown_session(self) -> None:
         websocket = AsyncMock()
 
-        with patch("memory.sessions.SessionManager.get_session", return_value=None):
+        with patch("memory.sessions.get_session", return_value=None):
             await dispatch(
                 websocket,
                 {
@@ -570,7 +421,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(state, "active_session_id", 8),
-            patch("memory.sessions.SessionManager.delete_session", return_value=True) as delete,
+            patch("memory.sessions.delete_session", return_value=True) as delete,
         ):
             await dispatch(
                 websocket,
@@ -616,7 +467,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_history_clear_removes_completed_sessions_only(self) -> None:
         websocket = AsyncMock()
 
-        with patch("memory.sessions.SessionManager.delete_completed_sessions", return_value=3) as clear:
+        with patch("memory.sessions.delete_completed_sessions", return_value=3) as clear:
             await dispatch(
                 websocket,
                 {
@@ -871,21 +722,6 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         await dispatch(websocket, {"type": "memory.delete", "payload": {"request_id": "m-4", "fact_id": True}})
 
         self.assertEqual([item["type"] for item in sent(websocket)], ["protocol.error", "memory.error", "memory.error"])
-
-    async def test_job_updates_reject_unknown_and_empty_changes(self) -> None:
-        websocket = AsyncMock()
-        with patch("api.handlers.jobs.update_scheduled_task", new=AsyncMock()) as update:
-            for number, changes in enumerate(({}, {"status": "completed"})):
-                await dispatch(
-                    websocket,
-                    {
-                        "type": "jobs.update",
-                        "payload": {"request_id": f"j-{number}", "job_id": "job-1", "changes": changes},
-                    },
-                )
-
-        update.assert_not_awaited()
-        self.assertEqual([item["type"] for item in sent(websocket)], ["jobs.error", "jobs.error"])
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 import { distance, loudnessOf, RATE, shapeOf } from './voiceprint'
 import type { Shape } from './voiceprint'
 
-export type CallSensitivity = 'low' | 'medium' | 'high'
+type CallSensitivity = 'low' | 'medium' | 'high'
 
 const HOP = 160
 const hops = (milliseconds: number) => Math.round((milliseconds / 1000) * (RATE / HOP))

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { client } from '../../core/client'
-import type { MemoryCategory, MemoryFact, Personalization, ToolRisk } from '../../core/types'
+import type { MemoryCategory, MemoryFact, ToolRisk } from '../../core/types'
 import { currentLanguage, t, toolName } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 import {
@@ -14,7 +14,6 @@ import {
   TagInput,
   TextInput,
 } from '../../ui/controls'
-import { TimeInput } from '../../ui/dates'
 import { ConfirmDialog, Dialog } from '../../ui/Dialog'
 import { attempt } from '../../ui/feedback'
 import { Badge, Card, Disclosure, Row } from '../../ui/layout'
@@ -162,43 +161,25 @@ function Memory() {
 
 type Topics = { interests: string[]; excluded_topics: string[] }
 
-function Suggestions() {
-  const [settings, setSettings] = useState<Personalization | null>(null)
-  const [topics, setTopics] = useState<Topics>({ interests: [], excluded_topics: [] })
+function Interests() {
+  const [topics, setTopics] = useState<Topics | null>(null)
 
   useEffect(
     () =>
       client.whenOnline(
         () =>
           void attempt(async () => {
-            const [personalization, research] = await Promise.all([
-              client.request<{ settings: Personalization }>('personalization.get'),
-              client.request<{ preferences: Topics }>('research.preferences.get'),
-            ])
-            setSettings(personalization.settings)
-            setTopics(research.preferences)
+            const { preferences } = await client.request<{ preferences: Topics }>(
+              'research.preferences.get',
+            )
+            setTopics(preferences)
           }),
       ),
     [],
   )
 
-  const update = (changes: Partial<Personalization>) => {
-    if (!settings) return
-    const next = { ...settings, ...changes }
-    setSettings(next)
-    const { proactive_enabled, quiet_start, quiet_end, proactive_frequency, proactive_topics } =
-      next
-    void attempt(() =>
-      client.request('personalization.update', {
-        proactive_enabled,
-        quiet_start,
-        quiet_end,
-        proactive_frequency,
-        proactive_topics,
-      }),
-    )
-  }
-  const updateTopics = (changes: Partial<Topics>) => {
+  if (!topics) return null
+  const update = (changes: Partial<Topics>) => {
     const { interests, excluded_topics } = { ...topics, ...changes }
     setTopics({ interests, excluded_topics })
     void attempt(() =>
@@ -206,65 +187,28 @@ function Suggestions() {
     )
   }
 
-  if (!settings) return null
   return (
-    <Card title={t('suggest.title')} icon="sparkle" description={t('suggest.text')}>
-      <Row title={t('suggest.enabled')} description={t('suggest.enabled_text')}>
-        <Switch
-          checked={settings.proactive_enabled}
-          label={t('suggest.enabled')}
-          onChange={(value) => update({ proactive_enabled: value })}
-        />
-      </Row>
-      {settings.proactive_enabled && (
-        <>
-          <Row title={t('suggest.quiet')}>
-            <TimeInput
-              value={settings.quiet_start}
-              label={t('suggest.quiet_start')}
-              onChange={(quiet_start) => update({ quiet_start })}
-            />
-            <span aria-hidden="true">–</span>
-            <TimeInput
-              value={settings.quiet_end}
-              label={t('suggest.quiet_end')}
-              onChange={(quiet_end) => update({ quiet_end })}
-            />
-          </Row>
-          <Row title={t('suggest.frequency')}>
-            <Segmented
-              value={settings.proactive_frequency}
-              label={t('suggest.frequency')}
-              onChange={(value) => update({ proactive_frequency: value })}
-              options={[
-                { value: 'low', label: t('suggest.low') },
-                { value: 'daily', label: t('suggest.daily') },
-                { value: 'high', label: t('suggest.high') },
-              ]}
-            />
-          </Row>
-        </>
-      )}
+    <Card title={t('interests.title')} icon="sparkle" description={t('interests.text')}>
       <div className="setup-panel field-pair">
-        <Field label={t('suggest.interests')}>
+        <Field label={t('interests.wanted')}>
           {(id) => (
             <TagInput
               id={id}
               values={topics.interests}
-              label={t('suggest.interests')}
+              label={t('interests.wanted')}
               placeholder={t('common.type_and_enter')}
-              onChange={(interests) => updateTopics({ interests })}
+              onChange={(interests) => update({ interests })}
             />
           )}
         </Field>
-        <Field label={t('suggest.excluded')}>
+        <Field label={t('interests.excluded')}>
           {(id) => (
             <TagInput
               id={id}
               values={topics.excluded_topics}
-              label={t('suggest.excluded')}
+              label={t('interests.excluded')}
               placeholder={t('common.type_and_enter')}
-              onChange={(excluded_topics) => updateTopics({ excluded_topics })}
+              onChange={(excluded_topics) => update({ excluded_topics })}
             />
           )}
         </Field>
@@ -388,7 +332,7 @@ export function PrivacySettings() {
       </Card>
       <PrivateApps />
       <Memory />
-      <Suggestions />
+      <Interests />
     </>
   )
 }

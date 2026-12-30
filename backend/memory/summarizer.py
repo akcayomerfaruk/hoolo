@@ -1,9 +1,4 @@
-"""
-memory/summarizer.py — Oturum sonu özetleme.
-
-Tamamlanan konuşma oturumunu LLM aracılığıyla özetler
-ve veritabanında saklar.
-"""
+"""Summarises a finished conversation, so that the next ones can build on it."""
 
 from __future__ import annotations
 
@@ -11,7 +6,7 @@ import contextlib
 import logging
 from typing import Any
 
-from memory.sessions import SessionManager
+from memory import sessions
 from providers.base import LLMProvider
 
 logger = logging.getLogger(__name__)
@@ -30,9 +25,9 @@ async def summarize_session(session_id: int, llm: LLMProvider | Any) -> str:
         str: Üretilen özet metni veya hata durumunda boş dize.
     """
     try:
-        messages = SessionManager.get_session_messages(session_id)
+        messages = sessions.get_session_messages(session_id)
         if not messages:
-            SessionManager.end_session(session_id, summary="")
+            sessions.end_session(session_id, summary="")
             return ""
 
         valid_messages = [
@@ -42,7 +37,7 @@ async def summarize_session(session_id: int, llm: LLMProvider | Any) -> str:
         ]
 
         if not valid_messages:
-            SessionManager.end_session(session_id, summary="")
+            sessions.end_session(session_id, summary="")
             return ""
 
         formatted = "\n".join(valid_messages)
@@ -58,10 +53,10 @@ async def summarize_session(session_id: int, llm: LLMProvider | Any) -> str:
         )
 
         summary = response.text.strip() if response and response.text else ""
-        SessionManager.end_session(session_id, summary=summary)
+        sessions.end_session(session_id, summary=summary)
         return summary
     except Exception:
         logger.warning("Oturum özetlenemedi.", exc_info=True)
         with contextlib.suppress(Exception):
-            SessionManager.end_session(session_id, summary="")
+            sessions.end_session(session_id, summary="")
         return ""

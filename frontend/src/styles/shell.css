@@ -128,18 +128,6 @@
 .navigation button:last-child {
   margin-top: auto;
 }
-.dot {
-  position: absolute;
-  top: 9px;
-  right: 24px;
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--bg);
-  border-radius: 50%;
-  background: var(--warning);
-  box-sizing: content-box;
-}
-
 /* ── A page ── */
 
 .page {

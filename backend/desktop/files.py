@@ -240,7 +240,7 @@ def plan_move(paths: Iterable[str], folder: str) -> list[Move]:
     return _limited(moves)
 
 
-def plan_tidy(folder: str, *, by: str = "type", now: dt.datetime | None = None) -> list[Move]:
+def plan_tidy(folder: str, *, by: str = "type") -> list[Move]:
     """Sort loose files into subfolders; folders and unfinished downloads stay put."""
     root = resolve_folder(folder)
     moves = []

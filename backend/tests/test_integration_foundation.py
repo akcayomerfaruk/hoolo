@@ -12,20 +12,20 @@ from api.server import app
 from config.settings import Settings
 from core.session import Session
 from core.voice import VoiceController
-from memory.sessions import SessionManager
+from memory import sessions
 from memory.tool_audit import record_tool_audit
 from providers.base import LLMResponse, ToolCall
 from tests.support.providers import RecordingTTS, ScriptedLLM
 
 
 class FakeContextBuilder:
-    def build_system_prompt(self, **_kwargs) -> str:
+    def build_system_prompt(self) -> str:
         return "system"
 
 
 def test_isolated_sqlite_fixture_applies_migrations_and_keeps_runtime_db_untouched(isolated_db: Path) -> None:
-    session_id = SessionManager.create_session("mock_llm")
-    SessionManager.add_message(session_id, "user", "fixture mesajı")
+    session_id = sessions.create_session("mock_llm")
+    sessions.add_message(session_id, "user", "fixture mesajı")
     record_tool_audit(
         execution_id="fixture-exec",
         approval_request_id=None,
@@ -38,7 +38,7 @@ def test_isolated_sqlite_fixture_applies_migrations_and_keeps_runtime_db_untouch
     )
 
     assert isolated_db.exists()
-    assert SessionManager.get_session_messages(session_id)[0]["content"] == "fixture mesajı"
+    assert sessions.get_session_messages(session_id)[0]["content"] == "fixture mesajı"
 
 
 def test_websocket_auth_and_security_contract_over_real_asgi_connection() -> None:
@@ -100,7 +100,7 @@ def test_tool_loop_stops_at_maximum_iterations() -> None:
 
     async def run() -> None:
         with (
-            patch("core.session.SessionManager.add_message", side_effect=range(1, 100)),
+            patch("core.session.sessions.add_message", side_effect=range(1, 100)),
             patch("core.session.tool_registry.get_active_schemas", return_value=[]),
             patch("core.session.tool_registry.get_tool", return_value=None),
             patch("core.session.tool_registry.execute", new=AsyncMock(return_value="ok")) as execute,
