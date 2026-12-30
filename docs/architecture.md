@@ -25,6 +25,7 @@ Electron (frontend/electron)
 | New automation step or trigger | `backend/automations/model.py` with `steps.py` or `engine.py`; `features/automations/` in the interface |
 | Request from the interface | `backend/api/handlers/`: `@router.on("type")` and a pydantic model; `client.request("type")` in the interface |
 | Event sent to the interface | Add it to the list in `backend/api/events.py`, send it with `bus.emit` |
+| Page of the main window | `frontend/src/pages.ts` loads it when it is first shown; its place in the menu is in `MainWindow.tsx`, the small windows are in `SmallWindow.tsx` |
 | Setting | `backend/config/settings.py` |
 | Button, list, calendar, menu | `frontend/src/ui/`; screens use only these shared parts, colors are in `styles/themes.css` |
 | Countries and cities | `frontend/src/features/places/`; `scripts/build_cities.py` creates `cities.txt` from GeoNames data |
@@ -43,7 +44,7 @@ Electron (frontend/electron)
 
 ## Requests and answers
 
-Every message has the form `{type, payload}`. The interface sends a `request_id`; the answer carries the same number and a type that ends with `.result` or `.error`. Request fields are checked with pydantic and unknown fields are rejected. The requests of a window are handled in the order they were sent. A route that may take long is registered with `slow=True` and runs beside the others, so it never holds up the chat. The first message must be `auth`, and only the app's own page can connect.
+Every message has the form `{type, payload}`. The interface sends a `request_id`; the answer carries the same number and a type that ends with `.result` or `.error`. Request fields are checked with pydantic and unknown fields are rejected. The requests of a window are handled in the order they were sent. A route that may take long is registered with `slow=True` and runs beside the others, so it never holds up the chat. While the AI writes, `message.partial` carries the answer as far as it has come; `message.assistant` follows with the whole answer, which is the only one that is saved. The first message must be `auth`, and only the app's own page can connect.
 
 ## Safety rules
 

@@ -20,7 +20,7 @@ def running_agent(llm: Any) -> HooloAgent:
     agent._llm, agent._tts = llm, RecordingTTS()
     agent._context_builder = ContextBuilder(4096)
     agent._voice = VoiceController(agent._tts)
-    agent._session = Session(llm, agent._tts, agent._context_builder, sessions.create_session("test"), agent._voice)
+    agent._session = Session(llm, agent._context_builder, sessions.create_session("test"), agent._voice)
     return agent
 
 

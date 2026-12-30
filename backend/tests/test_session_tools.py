@@ -64,7 +64,6 @@ class SessionToolPersistenceTests(unittest.IsolatedAsyncioTestCase):
         tts = FakeTTS()
         session = Session(
             llm=FakeLLM(),  # type: ignore[arg-type]
-            tts=tts,  # type: ignore[arg-type]
             context_builder=FakeContextBuilder(),  # type: ignore[arg-type]
             session_id=73,
             voice=VoiceController(tts),  # type: ignore[arg-type]
@@ -90,7 +89,6 @@ class SessionToolPersistenceTests(unittest.IsolatedAsyncioTestCase):
         tts = FakeTTS()
         session = Session(
             llm=llm,
-            tts=tts,
             context_builder=FakeContextBuilder(),
             session_id=None,
             voice=VoiceController(tts),

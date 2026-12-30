@@ -111,7 +111,7 @@ def test_a_document_reaches_the_model_but_not_the_history(isolated_db: Path, tmp
         document = await library.add(tmp_path / "gizli rapor.txt")
         llm, tts = ScriptedLLM([LLMResponse(text="42 milyon")]), RecordingTTS()
         session_id = sessions.create_session("test")
-        session = Session(llm, tts, ContextBuilder(4096), session_id, VoiceController(tts))
+        session = Session(llm, ContextBuilder(4096), session_id, VoiceController(tts))
         await session.process_message("Ciro ne kadar?", documents=library.take([document.id]))
         assert library.take([document.id]) == []
         return llm.requests[0]["messages"], sessions.get_session_messages(session_id)

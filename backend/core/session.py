@@ -20,7 +20,7 @@ from core.voice import VoiceController
 from documents.library import Document, with_documents
 from memory import sessions
 from memory.tool_audit import record_tool_audit
-from providers.base import LLMProvider, LLMResponse, ProviderError, ToolCall, TTSProvider
+from providers.base import LLMProvider, LLMResponse, ProviderError, ToolCall
 
 logger = logging.getLogger(__name__)
 
@@ -35,14 +35,12 @@ class Session:
     def __init__(
         self,
         llm: LLMProvider,
-        tts: TTSProvider,
         context_builder: ContextBuilder,
         session_id: int | None,
         voice: VoiceController,
     ) -> None:
         """Without a `session_id` nothing of the conversation is saved."""
         self.llm = llm
-        self.tts = tts
         self.context_builder = context_builder
         self.session_id = session_id
         self.voice = voice
@@ -51,10 +49,9 @@ class Session:
         self._partial = ""
         self._partial_shown_at = 0.0
 
-    def replace_providers(self, llm: LLMProvider, tts: TTSProvider, context_builder: ContextBuilder) -> None:
+    def replace_providers(self, llm: LLMProvider, context_builder: ContextBuilder) -> None:
         """Continue the same conversation with other providers."""
         self.llm = llm
-        self.tts = tts
         self.context_builder = context_builder
 
     async def process_message(self, user_input: str, *, documents: list[Document] | None = None) -> None:

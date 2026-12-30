@@ -110,7 +110,6 @@ class SessionToolPermissionTests(unittest.IsolatedAsyncioTestCase):
         tts = FakeTTS()
         return Session(
             llm=RiskyLLM(calls),  # type: ignore[arg-type]
-            tts=tts,  # type: ignore[arg-type]
             context_builder=FakeContextBuilder(),  # type: ignore[arg-type]
             session_id=9,
             voice=VoiceController(tts),  # type: ignore[arg-type]

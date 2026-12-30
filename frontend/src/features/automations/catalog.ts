@@ -211,3 +211,8 @@ export const TEMPLATES: Template[] = [
     }),
   },
 ]
+
+/** A step has no name of its own; the key follows it when it is moved. */
+export type KeyedStep = { key: string; step: Step }
+
+export const withKey = (step: Step): KeyedStep => ({ key: crypto.randomUUID(), step })

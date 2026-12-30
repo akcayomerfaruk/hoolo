@@ -93,7 +93,6 @@ def test_tool_loop_stops_at_maximum_iterations() -> None:
     tts = RecordingTTS()
     session = Session(
         llm=llm,
-        tts=tts,
         context_builder=FakeContextBuilder(),  # type: ignore[arg-type]
         session_id=22,
         voice=VoiceController(tts),

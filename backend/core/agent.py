@@ -258,7 +258,7 @@ class HooloAgent:
         """Without a number nothing of it is saved."""
         if self._llm is None or self._tts is None or self._context_builder is None or self._voice is None:
             raise RuntimeError(msg("agent.not_ready"))
-        return Session(self._llm, self._tts, self._context_builder, session_id, self._voice)
+        return Session(self._llm, self._context_builder, session_id, self._voice)
 
     def _new_context_builder(self) -> ContextBuilder:
         return ContextBuilder(getattr(self._llm, "context_limit", 100_000), self._settings.speaking_style)
@@ -399,7 +399,7 @@ class HooloAgent:
             self._tts = create_tts(settings)
             self._context_builder = self._new_context_builder()
             self._voice.replace_tts(self._tts)
-            self._session.replace_providers(self._llm, self._tts, self._context_builder)
+            self._session.replace_providers(self._llm, self._context_builder)
             self.automations.runner.settings = settings
             tool_registry.initialize_tools(settings)
             self._publish_providers()

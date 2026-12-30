@@ -48,6 +48,7 @@ def test_general_preferences_are_validated(tmp_path: Path) -> None:
         assert Settings.update_general_preferences(**gone).default_location == ""
         for bad in (
             {"language": "de"},
+            {"ollama_context": 4096},
             {"default_location": "x" * 81},
             {"default_country": "Türkiye"},
             {"default_coordinates": "41.01,28.95/../x"},
@@ -75,7 +76,7 @@ def test_new_settings_replace_providers_without_losing_the_conversation(isolated
         tts, stt = RecordingTTS(), QueueSTT()
         agent._llm, agent._stt, agent._tts = old_llm, stt, tts
         agent._voice = VoiceController(tts)
-        agent._session = Session(old_llm, tts, ContextBuilder(4096), None, agent._voice)
+        agent._session = Session(old_llm, ContextBuilder(4096), None, agent._voice)
         await agent.send_text("birinci")
 
         new_tts, new_stt = RecordingTTS(), QueueSTT()
