@@ -1,13 +1,11 @@
-import asyncio
 import json
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from api.connection import manager
-from api.handlers import router
 from api.handlers.live import live_sessions
 from api.runtime import state
 from core.messages import msg
+from tests.support.requests import dispatch
 
 
 def sent(websocket: AsyncMock) -> list[dict]:
@@ -36,8 +34,8 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.connection.manager.send", new=AsyncMock()) as send,
             patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
-            await router.dispatch(websocket, {"type": "memory.list", "payload": {"request_id": "memory-list-1"}})
-            await router.dispatch(
+            await dispatch(websocket, {"type": "memory.list", "payload": {"request_id": "memory-list-1"}})
+            await dispatch(
                 websocket,
                 {
                     "type": "memory.update",
@@ -51,20 +49,20 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
                     },
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket, {"type": "memory.delete", "payload": {"request_id": "memory-delete-1", "fact_id": 7}}
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "memory.clear_category",
                     "payload": {"request_id": "memory-clear-1", "category": "preference"},
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket, {"type": "personalization.get", "payload": {"request_id": "personalization-get-1"}}
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "personalization.update",
@@ -112,10 +110,8 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.connection.manager.send", new=AsyncMock()) as send,
             patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
-            await router.dispatch(
-                websocket, {"type": "research.preferences.get", "payload": {"request_id": "research-1"}}
-            )
-            await router.dispatch(
+            await dispatch(websocket, {"type": "research.preferences.get", "payload": {"request_id": "research-1"}})
+            await dispatch(
                 websocket,
                 {
                     "type": "research.preferences.update",
@@ -140,7 +136,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.runtime.build_provider_settings_snapshot", new=AsyncMock(return_value=snapshot)),
             patch("api.connection.manager.send", new=AsyncMock()) as send,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "settings.alarm.update",
@@ -164,7 +160,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_alarm_response_is_validated_and_forwarded_to_agent_loop(self) -> None:
         websocket = AsyncMock()
         with patch("core.bus.bus.emit") as emit:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "alarm.respond",
@@ -201,7 +197,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.connection.manager.send", new=AsyncMock()) as send,
             patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "jobs.create",
@@ -229,7 +225,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_jobs_create_rejects_unknown_kind(self) -> None:
         websocket = AsyncMock()
         with patch("api.connection.manager.send", new=AsyncMock()) as send:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "jobs.create",
@@ -259,21 +255,21 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.connection.manager.send", new=AsyncMock()) as send,
             patch("api.connection.manager.broadcast", new=AsyncMock()),
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "jobs.list",
                     "payload": {"request_id": "jobs-list-1", "statuses": ["scheduled"], "limit": 20},
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "jobs.update",
                     "payload": {"request_id": "jobs-update-1", "job_id": "job-1", "changes": {"title": "Yeni"}},
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "jobs.cancel",
@@ -303,28 +299,28 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.connection.manager.send", new=AsyncMock()) as send,
             patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "long_tasks.list",
                     "payload": {"request_id": "long-list-1", "statuses": ["queued"], "limit": 20},
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "long_tasks.get",
                     "payload": {"request_id": "long-get-1", "job_id": "long-1"},
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "long_tasks.cancel",
                     "payload": {"request_id": "long-cancel-1", "job_id": "long-1"},
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "long_tasks.answer",
@@ -359,14 +355,14 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.handlers.long_tasks.answer_long_job_question", return_value=None),
             patch("api.connection.manager.send", new=AsyncMock()) as send,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "long_tasks.list",
                     "payload": {"request_id": "bad-list", "statuses": ["unknown"], "limit": 20},
                 },
             )
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "long_tasks.answer",
@@ -388,7 +384,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             ) as begin,
             patch("api.connection.manager.send", new=AsyncMock()) as send,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "spotify.auth.start",
@@ -419,7 +415,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("api.handlers.live.create_ephemeral_live_session", return_value=provision) as create,
             patch("api.connection.manager.send", new=AsyncMock()) as send,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "live.session.token",
@@ -444,7 +440,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("memory.sessions.SessionManager.set_title_from_first_user_message") as set_title,
             patch("api.connection.manager.broadcast", new=AsyncMock()) as broadcast,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "live.transcript.append",
@@ -481,7 +477,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
 
         with patch("core.bus.bus.emit") as emit:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "conversation.new",
@@ -496,7 +492,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
 
         with patch("core.bus.bus.emit") as emit:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {"type": "conversation.new", "payload": {}},
             )
@@ -522,7 +518,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch.object(state, "active_session_id", 8),
             patch("memory.sessions.SessionManager.list_sessions", return_value=sessions),
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "conversation.history.list",
@@ -548,7 +544,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
 
         with patch("memory.sessions.SessionManager.get_session", return_value=None):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "conversation.history.get",
@@ -576,7 +572,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch.object(state, "active_session_id", 8),
             patch("memory.sessions.SessionManager.delete_session", return_value=True) as delete,
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "conversation.history.delete",
@@ -599,7 +595,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
 
         with patch.object(state, "active_session_id", 8):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "conversation.history.delete",
@@ -621,7 +617,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
 
         with patch("memory.sessions.SessionManager.delete_completed_sessions", return_value=3) as clear:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "conversation.history.clear",
@@ -644,7 +640,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
 
         with patch("core.bus.bus.emit") as emit:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "agent.command",
@@ -662,7 +658,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
 
         with patch("core.bus.bus.emit") as emit:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "agent.command",
@@ -686,16 +682,13 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             "api.runtime.build_provider_settings_snapshot",
             new=AsyncMock(return_value=snapshot),
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "settings.providers.get",
                     "payload": {"request_id": "providers-1"},
                 },
             )
-            # Answered beside the other requests, so that the chat never waits for it.
-            websocket.send_text.assert_not_awaited()
-            await asyncio.gather(*manager._background)
 
         self.assertEqual(
             sent(websocket),
@@ -727,7 +720,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
                 new=AsyncMock(side_effect=[current_snapshot, snapshot]),
             ),
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "settings.providers.update",
@@ -762,7 +755,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
             patch("config.settings.Settings.load", return_value=type("S", (), {"screen_capture_policy": "ask"})()),
             patch("actions.get_tool_catalog", return_value=catalog),
         ):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {"type": "settings.security.get", "payload": {"request_id": "security-1"}},
             )
@@ -791,7 +784,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_tool_approval_response_is_correlated_and_single_use(self) -> None:
         websocket = AsyncMock()
         with patch("core.tool_permissions.tool_permission_manager.resolve", return_value=True) as resolve:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "tool.approval.respond",
@@ -813,7 +806,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_stale_tool_approval_is_rejected(self) -> None:
         websocket = AsyncMock()
         with patch("core.tool_permissions.tool_permission_manager.resolve", return_value=False):
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "tool.approval.respond",
@@ -837,7 +830,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_running_tool_cancel_is_correlated(self) -> None:
         websocket = AsyncMock()
         with patch("core.tool_permissions.tool_execution_manager.cancel", return_value=True) as cancel:
-            await router.dispatch(
+            await dispatch(
                 websocket,
                 {
                     "type": "tool.execution.cancel",
@@ -859,9 +852,9 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_unexpected_failure_only_fails_its_own_request(self) -> None:
         websocket = AsyncMock()
         with patch("api.handlers.memory.list_facts", side_effect=RuntimeError("disk")):
-            await router.dispatch(websocket, {"type": "memory.list", "payload": {"request_id": "m-1"}})
+            await dispatch(websocket, {"type": "memory.list", "payload": {"request_id": "m-1"}})
         with patch("api.handlers.memory.list_facts", return_value=[]):
-            await router.dispatch(websocket, {"type": "memory.list", "payload": {"request_id": "m-2"}})
+            await dispatch(websocket, {"type": "memory.list", "payload": {"request_id": "m-2"}})
 
         self.assertEqual(
             sent(websocket),
@@ -873,9 +866,9 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_unknown_types_and_wrong_field_types_are_rejected(self) -> None:
         websocket = AsyncMock()
-        await router.dispatch(websocket, {"type": "files.format_disk", "payload": {}})
-        await router.dispatch(websocket, {"type": "memory.delete", "payload": {"request_id": "m-3", "fact_id": "7"}})
-        await router.dispatch(websocket, {"type": "memory.delete", "payload": {"request_id": "m-4", "fact_id": True}})
+        await dispatch(websocket, {"type": "files.format_disk", "payload": {}})
+        await dispatch(websocket, {"type": "memory.delete", "payload": {"request_id": "m-3", "fact_id": "7"}})
+        await dispatch(websocket, {"type": "memory.delete", "payload": {"request_id": "m-4", "fact_id": True}})
 
         self.assertEqual([item["type"] for item in sent(websocket)], ["protocol.error", "memory.error", "memory.error"])
 
@@ -883,7 +876,7 @@ class WebSocketProtocolTests(unittest.IsolatedAsyncioTestCase):
         websocket = AsyncMock()
         with patch("api.handlers.jobs.update_scheduled_task", new=AsyncMock()) as update:
             for number, changes in enumerate(({}, {"status": "completed"})):
-                await router.dispatch(
+                await dispatch(
                     websocket,
                     {
                         "type": "jobs.update",

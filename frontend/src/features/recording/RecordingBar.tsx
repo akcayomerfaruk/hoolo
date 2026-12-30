@@ -14,7 +14,7 @@ const clock = (seconds: number) => {
 
 /** In the title bar, so it is seen on every page: nobody may be recorded without a sign. */
 export function RecordingBar() {
-  const { phase, startedAt, current } = recordingStore.use((state) => state)
+  const { phase, startedAt, current } = recordingStore.useFields('phase', 'startedAt', 'current')
   const [seconds, setSeconds] = useState(0)
   useEffect(() => {
     if (phase !== 'recording') return undefined

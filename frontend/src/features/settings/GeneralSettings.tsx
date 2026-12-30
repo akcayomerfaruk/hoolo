@@ -17,7 +17,7 @@ const STYLE_TEXTS: Record<Style, MessageKey> = {
 }
 
 export function GeneralSettings() {
-  const { desktop, general } = settingsStore.use((state) => state)
+  const { desktop, general } = settingsStore.useFields('desktop', 'general')
   return (
     <>
       <Card title={t('general.you')}>

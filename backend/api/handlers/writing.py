@@ -3,22 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import re
 from collections import OrderedDict
 from typing import Annotated, Literal
 
 from pydantic import Field
 
-from api.connection import manager
 from api.protocol import Context, Identifier, Request, RequestError, Router
 from config.settings import Settings
 from core.ask import ask
 from core.messages import current_language, msg, register, text
 from desktop import DesktopError
 from desktop.selection import Selection, replace_selection, take_selection
-
-logger = logging.getLogger(__name__)
 
 router = Router(error_type="writing.error")
 
@@ -103,21 +99,12 @@ def clean_answer(answer: str, original: str) -> str:
     return fenced[1] if fenced and "```" not in original else cleaned
 
 
-@router.on("writing.selection")
+@router.on("writing.selection", slow=True)
 async def read(context: Context, data: Request) -> None:
-    manager.spawn(_send_selection(context))
-
-
-async def _send_selection(context: Context) -> None:
     try:
         found = await take_selection(Settings.load().private_apps)
     except DesktopError as exc:
-        await context.reply("writing.error", message=str(exc))
-        return
-    except Exception:
-        logger.exception("Seçili yazı alınamadı.")
-        await context.reply("writing.error", message=msg("request.failed"))
-        return
+        raise RequestError(str(exc)) from exc
     if found is None:
         await context.reply("writing.selection.result", id=None, text="", source="", writable=False)
         return
@@ -127,24 +114,12 @@ async def _send_selection(context: Context) -> None:
     )
 
 
-@router.on("writing.run")
+@router.on("writing.run", slow=True)
 async def run(context: Context, data: WritingRequest) -> None:
     selection = selections.get(data.selection_id)
     if data.task == "own" and not data.instruction.strip():
         raise RequestError(msg("writing.instruction"))
-    manager.spawn(_send_answer(context, selection, data))
-
-
-async def _send_answer(context: Context, selection: Selection, data: WritingRequest) -> None:
-    try:
-        answer = await ask(build_prompt(data.task, data.text or selection.text, data.instruction), INSTRUCTIONS)
-    except ValueError as exc:
-        await context.reply("writing.error", message=str(exc))
-        return
-    except Exception:
-        logger.exception("Yazı hazırlanamadı.")
-        await context.reply("writing.error", message=msg("request.failed"))
-        return
+    answer = await ask(build_prompt(data.task, data.text or selection.text, data.instruction), INSTRUCTIONS)
     await context.reply("writing.run.result", text=clean_answer(answer, selection.text))
 
 

@@ -139,7 +139,12 @@ function Welcome() {
 }
 
 export function MessageList() {
-  const { messages, loading, agentState, selectedId } = chatStore.use((state) => state)
+  const { messages, loading, agentState, selectedId } = chatStore.useFields(
+    'messages',
+    'loading',
+    'agentState',
+    'selectedId',
+  )
   const list = useRef<HTMLDivElement>(null)
   const following = useRef(true)
   const [behind, setBehind] = useState(false)

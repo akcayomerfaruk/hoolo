@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 
-from api.connection import manager
 from api.protocol import Context, Request, RequestError, Router
 from config.settings import Settings
 from core.messages import msg, text
@@ -13,8 +11,6 @@ from desktop import DesktopError
 from desktop.pointer import last_pointed, read_pointed
 from desktop.sight import is_full_screen, sight
 from documents.library import document_library
-
-logger = logging.getLogger(__name__)
 
 router = Router(error_type="screen.error")
 
@@ -35,23 +31,12 @@ def _allowed_settings() -> Settings:
     return settings
 
 
-@router.on("screen.pointed")
+@router.on("screen.pointed", slow=True)
 async def pointed(context: Context, data: PointedRequest) -> None:
-    settings = _allowed_settings()
-    # Reading takes up to seconds; the chat must stay responsive meanwhile.
-    manager.spawn(_send_pointed(context, settings.private_apps, data.with_word))
-
-
-async def _send_pointed(context: Context, private: str, with_word: bool) -> None:
     try:
-        found = await read_pointed(private, with_word=with_word)
+        found = await read_pointed(_allowed_settings().private_apps, with_word=data.with_word)
     except DesktopError as exc:
-        await context.reply("screen.error", message=str(exc))
-        return
-    except Exception:
-        logger.exception("İşaret edilen yazı okunamadı.")
-        await context.reply("screen.error", message=msg("request.failed"))
-        return
+        raise RequestError(str(exc)) from exc
     if not found.term:
         await context.reply("screen.pointed.result", id=None, term="", sentence="", source="")
         return
@@ -84,6 +69,6 @@ async def frame(context: Context, data: FrameRequest) -> None:
     await context.reply("screen.frame.result", frame=picture.public() if picture else None)
 
 
-@router.on("screen.full")
+@router.on("screen.full", slow=True)
 async def full_screen(context: Context, data: Request) -> None:
     await context.reply("screen.full.result", full=await asyncio.to_thread(is_full_screen))

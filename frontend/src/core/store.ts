@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 
 type Patch<T> = Partial<T> | ((state: T) => Partial<T>)
 
@@ -10,7 +10,9 @@ export function createStore<T extends object>(initial: T) {
   const get = () => state
 
   const set = (patch: Patch<T>) => {
-    state = { ...state, ...(typeof patch === 'function' ? patch(state) : patch) }
+    const changes = typeof patch === 'function' ? patch(state) : patch
+    if ((Object.keys(changes) as Array<keyof T>).every((key) => changes[key] === state[key])) return
+    state = { ...state, ...changes }
     listeners.forEach((listener) => listener())
   }
 
@@ -25,5 +27,14 @@ export function createStore<T extends object>(initial: T) {
   const use = <S>(selector: (state: T) => S): S =>
     useSyncExternalStore(subscribe, () => selector(state))
 
-  return { get, set, subscribe, use, reset: () => set(initial) }
+  /** Several fields at once. Other fields may change without a new render. */
+  const useFields = <K extends keyof T>(...keys: K[]): Pick<T, K> => {
+    const last = useRef<T>(state)
+    return useSyncExternalStore(subscribe, () => {
+      if (keys.some((key) => last.current[key] !== state[key])) last.current = state
+      return last.current
+    })
+  }
+
+  return { get, set, subscribe, use, useFields, reset: () => set(initial) }
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 
 import { fold } from '../../core/fold'
 import { navigate, routeStore } from '../../core/route'
@@ -280,7 +280,15 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-function WordCard({ word, covered, onOpen }: { word: Word; covered: boolean; onOpen: () => void }) {
+const WordCard = memo(function WordCard({
+  word,
+  covered,
+  onOpen,
+}: {
+  word: Word
+  covered: boolean
+  onOpen: (word: Word) => void
+}) {
   const [shown, setShown] = useState(false)
   const isHidden = covered && !shown
   return (
@@ -301,7 +309,7 @@ function WordCard({ word, covered, onOpen }: { word: Word; covered: boolean; onO
         <IconButton
           icon="edit"
           label={t('words.edit_named', { term: word.term })}
-          onClick={onOpen}
+          onClick={() => onOpen(word)}
         />
       </header>
       {isHidden ? (
@@ -326,7 +334,7 @@ function WordCard({ word, covered, onOpen }: { word: Word; covered: boolean; onO
       </footer>
     </li>
   )
-}
+})
 
 export function WordsPage() {
   const isReview = routeStore.use((route) => route.section === 'review')
@@ -334,7 +342,7 @@ export function WordsPage() {
 }
 
 function WordList() {
-  const { words, loaded } = wordStore.use((state) => state)
+  const { words, loaded } = wordStore.useFields('words', 'loaded')
   const [query, setQuery] = useState('')
   const [language, setLanguage] = useState('')
   const [covered, setCovered] = useState(false)
@@ -345,10 +353,12 @@ function WordList() {
   const languages = [...new Set(words.map((word) => word.language))].filter(Boolean).sort()
   const due = dueWords(words).length
   const wanted = fold(query.trim())
+  const texts = useMemo(
+    () => words.map((word) => fold(`${word.term} ${word.meaning} ${word.sentence}`)),
+    [words],
+  )
   const visible = words.filter(
-    (word) =>
-      (!language || word.language === language) &&
-      fold(`${word.term} ${word.meaning} ${word.sentence}`).includes(wanted),
+    (word, at) => (!language || word.language === language) && texts[at].includes(wanted),
   )
 
   return (
@@ -409,7 +419,7 @@ function WordList() {
                 key={`${word.id}-${covered}`}
                 word={word}
                 covered={covered}
-                onOpen={() => setEditing(word)}
+                onOpen={setEditing}
               />
             ))}
           </ul>

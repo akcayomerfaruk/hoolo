@@ -50,10 +50,12 @@ export const citiesOf = (places: Places, country: string, language: Language): C
     )
 }
 
+const regionNames = (language: Language) =>
+  new Intl.DisplayNames([language], { type: 'region', fallback: 'none' })
+const regions = { tr: regionNames('tr'), en: regionNames('en') }
+
 export const countryName = (code: string, language: Language) =>
-  code
-    ? (new Intl.DisplayNames([language], { type: 'region', fallback: 'none' }).of(code) ?? '')
-    : ''
+  code ? (regions[language].of(code) ?? '') : ''
 
 export const countriesOf = (places: Places, language: Language): Choice[] =>
   [...places.keys()]

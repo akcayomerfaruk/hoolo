@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { DragEvent } from 'react'
 
 import { t } from '../../i18n'
@@ -13,7 +13,12 @@ import { addDocuments, chatStore } from './store'
 export function ChatPage() {
   const [dropping, setDropping] = useState(false)
   const [listOpen, setListOpen] = useState(false)
-  const { sessions, selectedId, temporary } = chatStore.use((state) => state)
+  const { sessions, selectedId, temporary } = chatStore.useFields(
+    'sessions',
+    'selectedId',
+    'temporary',
+  )
+  const closeList = useCallback(() => setListOpen(false), [])
   const session = sessions.find((item) => item.id === selectedId)
 
   const onDrop = (event: DragEvent) => {
@@ -27,13 +32,13 @@ export function ChatPage() {
 
   return (
     <div className={`chat ${listOpen ? 'is-list-open' : ''}`}>
-      <SessionList onChosen={() => setListOpen(false)} />
+      <SessionList onChosen={closeList} />
       {listOpen && (
         <button
           type="button"
           className="chat-scrim"
           aria-label={t('common.close')}
-          onClick={() => setListOpen(false)}
+          onClick={closeList}
         />
       )}
       <section

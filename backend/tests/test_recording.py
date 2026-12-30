@@ -73,12 +73,12 @@ def hold(
         await recording.begin()
         writing = asyncio.create_task(recording.run())
         for piece in pieces:
-            recording.add(piece)
+            await recording.add(piece)
             await asyncio.sleep(0.05)
         if during:
             during(recording.note_id)
         recording.stop()
-        assert not recording.add(tone(1))
+        assert not await recording.add(tone(1))
         await writing
         return recording
 

@@ -9,7 +9,6 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from api.connection import manager
 from api.protocol import Context, Request, RequestError, Router
 from desktop import DesktopError, changes, health, power, system, windows
 from desktop.apps import app_catalog, open_installed_app
@@ -71,7 +70,7 @@ async def _call(function: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         raise RequestError(str(exc)) from exc
 
 
-@router.on("computer.status")
+@router.on("computer.status", slow=True)
 async def status(context: Context, data: Request) -> None:
     async def optional(function: Callable[[], Any]) -> Any:
         with contextlib.suppress(DesktopError, OSError):
@@ -170,32 +169,23 @@ async def clear_clipboard(context: Context, data: Request) -> None:
     await context.reply("computer.clipboard.result", enabled=clipboard_history.running, entries=[])
 
 
-@router.on("computer.apps.list")
+@router.on("computer.apps.list", slow=True)
 async def list_apps(context: Context, data: Request) -> None:
     await context.reply("computer.apps.result", apps=[app.name for app in await _call(app_catalog.all)])
 
 
-@router.on("computer.apps.open")
+@router.on("computer.apps.open", slow=True)
 async def open_app(context: Context, data: NamedRequest) -> None:
     await context.reply("computer.apps.opened", name=(await _call(open_installed_app, data.name)).name)
 
 
-@router.on("computer.health")
+@router.on("computer.health", slow=True)
 async def inspect_health(context: Context, data: HealthRequest) -> None:
-    # Measuring folders takes seconds; chat must stay responsive meanwhile.
-    manager.spawn(_send_health(context, data.topic))
-
-
-async def _send_health(context: Context, topic: str) -> None:
-    try:
-        if topic == "disk":
-            report: Any = await asyncio.to_thread(health.disk_report)
-        else:
-            programs, startup = await asyncio.gather(
-                asyncio.to_thread(health.busy_programs), asyncio.to_thread(health.startup_programs)
-            )
-            report = {"programs": programs, "startup": startup}
-    except OSError as exc:
-        await context.reply("computer.error", message=str(exc))
-        return
-    await context.reply("computer.health.result", topic=topic, report=report)
+    if data.topic == "disk":
+        report: Any = await asyncio.to_thread(health.disk_report)
+    else:
+        programs, startup = await asyncio.gather(
+            asyncio.to_thread(health.busy_programs), asyncio.to_thread(health.startup_programs)
+        )
+        report = {"programs": programs, "startup": startup}
+    await context.reply("computer.health.result", topic=data.topic, report=report)

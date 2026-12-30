@@ -48,7 +48,13 @@ function Dictation({ finishing }: { finishing: boolean }) {
 }
 
 export function Composer() {
-  const { draft, attachments, dictation, agentState, switching } = chatStore.use((state) => state)
+  const { draft, attachments, dictation, agentState, switching } = chatStore.useFields(
+    'draft',
+    'attachments',
+    'dictation',
+    'agentState',
+    'switching',
+  )
   const online = client.status.use((state) => state.value === 'online')
   const liveState = liveStore.use((state) => state.state)
   const muted = liveStore.use((state) => state.muted)

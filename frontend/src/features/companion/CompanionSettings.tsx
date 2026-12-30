@@ -12,7 +12,7 @@ import { FigureChoice } from './FigureChoice'
 
 /** Shows live whether a snap is heard, without starting a conversation. */
 function SnapTest() {
-  const { open, failed, cracks, snaps } = earStore.use((state) => state)
+  const { open, failed, cracks, snaps } = earStore.useFields('open', 'failed', 'cracks', 'snaps')
   useEffect(() => earStore.set({ cracks: 0, snaps: 0 }), [])
   return (
     <div className="snap-test" role="status">

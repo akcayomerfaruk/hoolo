@@ -9,7 +9,6 @@ from typing import Any, Literal
 import actions as tool_registry
 from actions.gmail import GMAIL
 from actions.google_calendar import CALENDAR
-from api.connection import manager
 from api.protocol import Context, Payload, Request, RequestError, Router
 from api.runtime import provider_snapshot
 from config.provider_status import look_for_ollama
@@ -65,15 +64,10 @@ class SpotifyStart(Request):
     force_dialog: bool = False
 
 
-@providers_router.on("settings.providers.get")
+@providers_router.on("settings.providers.get", slow=True)
 async def get_providers(context: Context, data: ProviderQuery) -> None:
-    # Looking for Ollama takes a moment; the chat must open meanwhile.
-    manager.spawn(_send_providers(context, data.look))
-
-
-async def _send_providers(context: Context, look: bool) -> None:
     settings = Settings.load()
-    if look:
+    if data.look:
         await look_for_ollama(settings)
     snapshot = await provider_snapshot(settings)
     while (current := Settings.load()) != settings:
@@ -159,7 +153,7 @@ async def update_security(context: Context, data: SecurityUpdate) -> None:
     await context.reply("settings.security.updated", **_security_payload(settings))
 
 
-@spotify_router.on("spotify.auth.start")
+@spotify_router.on("spotify.auth.start", slow=True)
 async def start_spotify(context: Context, data: SpotifyStart) -> None:
     try:
         url = await asyncio.to_thread(
@@ -188,23 +182,18 @@ class ConnectionTarget(Request):
     service: Literal["calendar", "gmail", "spotify"]
 
 
-@connections_router.on("connections.google.start")
+@connections_router.on("connections.google.start", slow=True)
 async def start_google(context: Context, data: GoogleService) -> None:
-    manager.spawn(_connect_google(context, data.service))
-
-
-async def _connect_google(context: Context, service: str) -> None:
     settings = Settings.load()
-    access = CALENDAR if service == "calendar" else GMAIL
+    access = CALENDAR if data.service == "calendar" else GMAIL
     try:
         await asyncio.to_thread(build_service, access, settings.google_calendar_creds)
     except GoogleUnavailable as exc:
-        await context.reply("connections.error", message=str(exc))
-    except Exception:
+        raise RequestError(str(exc)) from exc
+    except Exception as exc:
         logger.exception("Google hesabı bağlanamadı.")
-        await context.reply("connections.error", message=msg("google.failed"))
-    else:
-        await context.reply("connections.updated", **await provider_snapshot(settings))
+        raise RequestError(msg("google.failed")) from exc
+    await context.reply("connections.updated", **await provider_snapshot(settings))
 
 
 @connections_router.on("connections.remove")

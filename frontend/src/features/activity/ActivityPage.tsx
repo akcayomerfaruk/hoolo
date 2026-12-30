@@ -193,7 +193,13 @@ function TaskCard({ task }: { task: LongTask }) {
 }
 
 export function ActivityPage() {
-  const { jobs, tasks, alarms, alarmsError, alarmsLoading } = activityStore.use((state) => state)
+  const { jobs, tasks, alarms, alarmsError, alarmsLoading } = activityStore.useFields(
+    'jobs',
+    'tasks',
+    'alarms',
+    'alarmsError',
+    'alarmsLoading',
+  )
   const [adding, setAdding] = useState(false)
   const [cancelling, setCancelling] = useState<{ id: string; title: string } | null>(null)
 

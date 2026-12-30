@@ -119,14 +119,17 @@ class Recording:
         self.note_id = note["id"]
         await self._tell("notes.changed", note_id=self.note_id)
 
-    def add(self, sound: bytes) -> bool:
+    async def add(self, sound: bytes) -> bool:
         """False when no more is taken."""
         if self.state != "recording":
             return False
         self._last_sound = time.monotonic()
         self._sound += sound[: len(sound) - len(sound) % 2]
         if len(self._sound) >= (PART_SECONDS + _SEARCH_SECONDS) * BYTES_PER_SECOND:
-            self._cut(quietest_cut(bytes(self._sound)))
+            at = await asyncio.to_thread(quietest_cut, bytes(self._sound))
+            if self.state != "recording":  # Stopped meanwhile, which took the rest along.
+                return False
+            self._cut(at)
         if self.seconds >= MAX_SECONDS:
             self.stop()
         return True
@@ -163,7 +166,7 @@ class Recording:
         await self._tell("recording.done", recording=self.public(), tasks=tasks)
 
     async def _write(self, start: float, sound: bytes) -> None:
-        if is_silent(sound):
+        if await asyncio.to_thread(is_silent, sound):
             return
         try:
             said = await self._transcribe_patiently(sound)

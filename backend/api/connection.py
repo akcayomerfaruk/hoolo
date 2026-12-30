@@ -33,16 +33,18 @@ class ConnectionManager:
 
     async def send(self, websocket: WebSocket, message: dict[str, Any]) -> None:
         """Serialize concurrent protocol sends for one renderer connection."""
+        text = json.dumps(message, ensure_ascii=False)
         lock = self._send_locks.get(websocket) or asyncio.Lock()
-        async with lock:
-            await websocket.send_text(json.dumps(message, ensure_ascii=False))
+        try:
+            async with lock:
+                await websocket.send_text(text)
+        except Exception:  # noqa: BLE001 - any transport failure means the window is gone
+            logger.debug("Kapanan arayüze mesaj iletilemedi: %s", message.get("type"))
+            self.disconnect(websocket)
 
     async def broadcast(self, message: dict[str, Any]) -> None:
         for connection in list(self.active_connections):
-            try:
-                await self.send(connection, message)
-            except Exception:  # noqa: BLE001 - any transport failure means the client is gone
-                self.disconnect(connection)
+            await self.send(connection, message)
 
     def broadcast_threadsafe(self, message: dict[str, Any]) -> None:
         """Deliver an event raised on the agent thread to every renderer."""
@@ -50,8 +52,11 @@ class ConnectionManager:
             asyncio.run_coroutine_threadsafe(self.broadcast(message), self._loop)
 
     def spawn(self, coroutine: Any) -> asyncio.Task[None]:
-        """Run slow work beside the dispatcher and keep a reference until it ends."""
-        task = asyncio.create_task(coroutine)
+        """Run work beside the dispatcher and keep a reference until it ends.
+
+        It starts at once, so what it reads first is still as the caller left it.
+        """
+        task = asyncio.Task(coroutine, loop=asyncio.get_running_loop(), eager_start=True)
         self._background.add(task)
         task.add_done_callback(self._background.discard)
         return task

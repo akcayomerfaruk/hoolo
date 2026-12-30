@@ -13,8 +13,9 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from api.handlers import router, setup
+from api.handlers import setup
 from core.messages import msg
+from tests.support.requests import dispatch
 
 KEY = "AIza-test-key"
 
@@ -53,7 +54,7 @@ def check(key: str = KEY) -> tuple[str, str]:
     message = {"type": "settings.credentials.test", "payload": {"request_id": "r1", "name": "gemini_api_key"}}
     message["payload"]["value"] = key  # type: ignore[index]
     with patch("api.connection.manager.send", new=AsyncMock()) as send:
-        asyncio.run(router.dispatch(AsyncMock(), message))
+        asyncio.run(dispatch(AsyncMock(), message))
     assert send.await_args is not None
     answer = send.await_args.args[1]
     return answer["type"], answer["payload"]["message"]

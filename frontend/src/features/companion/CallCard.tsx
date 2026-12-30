@@ -11,7 +11,7 @@ import { Figure } from './Figure'
 
 /** The user says the call three times; Hoolo remembers how it sounds. */
 function Teaching({ count }: { count: number }) {
-  const { failed, odd } = earStore.use((state) => state)
+  const { failed, odd } = earStore.useFields('failed', 'odd')
   return (
     <div className="call-teaching">
       <ol aria-hidden="true">
@@ -34,7 +34,7 @@ function Teaching({ count }: { count: number }) {
 }
 
 function Trying() {
-  const { calls, failed, open } = earStore.use((state) => state)
+  const { calls, failed, open } = earStore.useFields('calls', 'failed', 'open')
   return (
     <div className="snap-test" role="status">
       <Figure kind="logo" mood={calls > 0 ? 'happy' : open ? 'listening' : 'idle'} />
@@ -52,7 +52,7 @@ function Trying() {
 /** Calling Hoolo by voice, with whatever words the user likes. */
 export function CallCard() {
   const desktop = settingsStore.use((state) => state.desktop)
-  const { teaching, taught } = earStore.use((state) => state)
+  const { teaching, taught } = earStore.useFields('teaching', 'taught')
   useEffect(() => stopTeaching, [])
   if (!desktop) return null
 

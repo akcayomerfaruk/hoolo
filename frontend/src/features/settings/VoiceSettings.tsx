@@ -24,7 +24,7 @@ const LANGUAGE_NAMES: Record<Language, 'language.tr' | 'language.en'> = {
 }
 
 export function SpeechModels() {
-  const { models, downloads } = settingsStore.use((state) => state)
+  const { models, downloads } = settingsStore.useFields('models', 'downloads')
   return (
     <>
       {models.map((model) => {
@@ -90,7 +90,7 @@ const byLanguage = (voices: Voice[]) => {
 }
 
 export function VoiceList() {
-  const { voices, general } = settingsStore.use((state) => state)
+  const { voices, general } = settingsStore.useFields('voices', 'general')
   const [playing, setPlaying] = useState<string | null>(null)
   const chosen = general?.windows_voice ?? ''
 
@@ -138,7 +138,7 @@ export function VoiceList() {
 }
 
 export function VoiceSettings() {
-  const { providers, voiceReply } = settingsStore.use((state) => state)
+  const { providers, voiceReply } = settingsStore.useFields('providers', 'voiceReply')
   const speech = useProvider('tts')
   const hearing = useProvider('stt')
   const liveModels = providers?.gemini_live_models

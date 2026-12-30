@@ -120,7 +120,7 @@ async def update_credential(context: Context, data: CredentialUpdate) -> None:
     await context.reply("settings.credentials.updated", name=data.name, **await provider_snapshot(settings))
 
 
-@credentials_router.on("settings.credentials.test")
+@credentials_router.on("settings.credentials.test", slow=True)
 async def test_credential(context: Context, data: CredentialUpdate) -> None:
     """Listing models proves the key without spending any usage quota."""
     key = data.value.get_secret_value().strip()
@@ -156,7 +156,7 @@ def _list_one_model(key: str) -> None:
         next(iter(client.models.list(config={"page_size": 1})), None)
 
 
-@speech_router.on("speech.options")
+@speech_router.on("speech.options", slow=True)
 async def get_speech_options(context: Context, data: Request) -> None:
     await context.reply(
         "speech.options.result",
@@ -165,7 +165,7 @@ async def get_speech_options(context: Context, data: Request) -> None:
     )
 
 
-@speech_router.on("speech.voice.preview")
+@speech_router.on("speech.voice.preview", slow=True)
 async def preview_voice(context: Context, data: VoicePreview) -> None:
     settings = Settings.load()
     text = {
@@ -179,12 +179,10 @@ async def preview_voice(context: Context, data: VoicePreview) -> None:
     await context.reply("speech.voice.previewed")
 
 
-@speech_router.on("speech.model.download")
+@speech_router.on("speech.model.download", correlate=("request_id", "language"), slow=True)
 async def download_model(context: Context, data: SpeechModelRequest) -> None:
-    manager.spawn(_download(context, data.language))
+    language = data.language
 
-
-async def _download(context: Context, language: str) -> None:
     def report(received: int, total: int) -> None:
         manager.broadcast_threadsafe(
             {
@@ -196,16 +194,15 @@ async def _download(context: Context, language: str) -> None:
     try:
         await asyncio.to_thread(speech_models.download, language, report)
     except DownloadCancelled:
-        await context.reply("speech.model.cancelled", language=language, models=speech_models.list())
+        await context.reply("speech.model.cancelled", models=speech_models.list())
+        return
     except SpeechModelError as exc:
-        await context.reply("speech.error", language=language, message=str(exc))
-    except Exception:
+        raise RequestError(str(exc)) from exc
+    except Exception as exc:
         logger.exception("Ses modeli kurulamadı.")
-        await context.reply("speech.error", language=language, message=msg("speech.download_failed"))
-    else:
-        settings = Settings.load()
-        await context.reply("speech.model.ready", language=language, models=speech_models.list())
-        await context.broadcast("settings.providers.changed", **await provider_snapshot(settings))
+        raise RequestError(msg("speech.download_failed")) from exc
+    await context.reply("speech.model.ready", models=speech_models.list())
+    await context.broadcast("settings.providers.changed", **await provider_snapshot(Settings.load()))
 
 
 @speech_router.on("speech.model.cancel")

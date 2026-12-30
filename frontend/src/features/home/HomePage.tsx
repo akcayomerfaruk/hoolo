@@ -2,15 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { client } from '../../core/client'
 import { navigate } from '../../core/route'
-import {
-  currentLanguage,
-  daysFromToday,
-  formatDate,
-  formatMoment,
-  formatPercent,
-  formatDay,
-  t,
-} from '../../i18n'
+import { daysFromToday, formatDate, formatMoment, formatPercent, formatDay, t } from '../../i18n'
 import { Button, IconButton } from '../../ui/controls'
 import { Icon } from '../../ui/Icon'
 import { Card, Loading } from '../../ui/layout'
@@ -62,7 +54,7 @@ function Ask() {
 }
 
 function WeatherCard() {
-  const { place, weather, weatherError } = homeStore.use((state) => state)
+  const { place, weather, weatherError } = homeStore.useFields('place', 'weather', 'weatherError')
   const hour = new Date().getHours()
   if (place === '') {
     return (
@@ -120,7 +112,7 @@ function WeatherCard() {
 }
 
 function TodoCard() {
-  const { notes, loaded } = noteStore.use((state) => state)
+  const { notes, loaded } = noteStore.useFields('notes', 'loaded')
   const waiting = notes
     .filter(
       (note) =>
@@ -166,7 +158,7 @@ function TodoCard() {
 
 function ComingCard() {
   const jobs = activityStore.use((state) => state.jobs)
-  const { events, eventsError } = homeStore.use((state) => state)
+  const { events, eventsError } = homeStore.useFields('events', 'eventsError')
   const connected = settingsStore.use(
     (state) => state.providers?.credentials.google_workspace.calendar_connected ?? false,
   )
@@ -259,13 +251,7 @@ export function HomePage() {
         <MyFigure mood="happy" />
         <div>
           <h1>{t(greeting())}</h1>
-          <p>
-            {new Intl.DateTimeFormat(currentLanguage() === 'tr' ? 'tr-TR' : 'en-GB', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-            }).format(new Date())}
-          </p>
+          <p>{formatDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
       </header>
       <div className="page-body">

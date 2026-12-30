@@ -42,7 +42,7 @@ def _absolute(value: str) -> Path:
     return path
 
 
-@documents_router.on("documents.add")
+@documents_router.on("documents.add", slow=True)
 async def add_document(context: Context, data: FileRequest) -> None:
     document = await document_library.add(_absolute(data.path))
     await context.reply("documents.add.result", document=document.public())
@@ -54,13 +54,13 @@ async def remove_document(context: Context, data: DocumentTarget) -> None:
     await context.reply("documents.remove.result", document_id=data.document_id)
 
 
-@data_router.on("data.summary")
+@data_router.on("data.summary", slow=True)
 async def summarize(context: Context, data: Request) -> None:
     sizes = await asyncio.to_thread(maintenance.storage_summary, CONFIG_DIR, Settings.load().db_path)
     await context.reply("data.summary.result", folder=str(CONFIG_DIR), version=VERSION, **sizes)
 
 
-@data_router.on("data.export")
+@data_router.on("data.export", slow=True)
 async def export(context: Context, data: FileRequest) -> None:
     target = await asyncio.to_thread(
         maintenance.export_backup, _absolute(data.path), Settings.load().db_path, ENV_PATH, VERSION
@@ -80,7 +80,7 @@ async def erase(context: Context, data: EraseRequest) -> None:
     await context.reply("data.erase.ready")
 
 
-@update_router.on("update.check")
+@update_router.on("update.check", slow=True)
 async def check_update(context: Context, data: Request) -> None:
     try:
         await context.reply("update.check.result", **await check_for_update())

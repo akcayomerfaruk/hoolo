@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { Conversation } from '../../core/types'
 import { formatTime, t } from '../../i18n'
@@ -21,7 +21,7 @@ import {
 
 const SEARCH_DELAY_MS = 250
 
-function SessionItem({
+const SessionItem = memo(function SessionItem({
   session,
   selected,
   onOpen,
@@ -29,8 +29,8 @@ function SessionItem({
 }: {
   session: Conversation
   selected: boolean
-  onOpen: () => void
-  onDelete: () => void
+  onOpen: (session: Conversation) => void
+  onDelete: (session: Conversation) => void
 }) {
   const [title, setTitle] = useState<string | null>(null)
 
@@ -64,7 +64,7 @@ function SessionItem({
         type="button"
         className="session-open"
         aria-current={selected || undefined}
-        onClick={onOpen}
+        onClick={() => onOpen(session)}
       >
         <strong>{session.title}</strong>
         <span>{session.excerpt ?? formatTime(session.started_at)}</span>
@@ -84,15 +84,26 @@ function SessionItem({
             : []),
           ...(session.is_active
             ? []
-            : [{ label: t('chat.delete'), icon: 'trash' as const, danger: true, run: onDelete }]),
+            : [
+                {
+                  label: t('chat.delete'),
+                  icon: 'trash' as const,
+                  danger: true,
+                  run: () => onDelete(session),
+                },
+              ]),
         ]}
       />
     </li>
   )
-}
+})
 
 export function SessionList({ onChosen }: { onChosen: () => void }) {
-  const { sessions, selectedId, switching } = chatStore.use((state) => state)
+  const { sessions, selectedId, switching } = chatStore.useFields(
+    'sessions',
+    'selectedId',
+    'switching',
+  )
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<Conversation[] | null>(null)
   const [deleting, setDeleting] = useState<Conversation | 'all' | null>(null)
@@ -117,17 +128,23 @@ export function SessionList({ onChosen }: { onChosen: () => void }) {
     }
   }, [query])
 
-  const visible = sessions.filter(
-    (session) => session.message_count > 0 || session.id === selectedId,
+  const groups = useMemo<Array<[string, Conversation[]]>>(
+    () =>
+      found
+        ? [[t('chat.results', { count: found.length }), found]]
+        : groupByDay(
+            sessions.filter((session) => session.message_count > 0 || session.id === selectedId),
+          ),
+    [found, selectedId, sessions],
   )
-  const groups: Array<[string, Conversation[]]> = found
-    ? [[t('chat.results', { count: found.length }), found]]
-    : groupByDay(visible)
 
-  const open = (session: Conversation) => {
-    onChosen()
-    void openSession(session.id)
-  }
+  const open = useCallback(
+    (session: Conversation) => {
+      onChosen()
+      void openSession(session.id)
+    },
+    [onChosen],
+  )
 
   return (
     <aside className="sessions" aria-label={t('chat.history')}>
@@ -178,14 +195,14 @@ export function SessionList({ onChosen }: { onChosen: () => void }) {
                   key={session.id}
                   session={session}
                   selected={session.id === selectedId}
-                  onOpen={() => open(session)}
-                  onDelete={() => setDeleting(session)}
+                  onOpen={open}
+                  onDelete={setDeleting}
                 />
               ))}
             </ul>
           </section>
         ))}
-        {!found && visible.length === 0 && <p className="hint">{t('chat.no_history')}</p>}
+        {groups.length === 0 && <p className="hint">{t('chat.no_history')}</p>}
       </nav>
       {deleting && (
         <ConfirmDialog

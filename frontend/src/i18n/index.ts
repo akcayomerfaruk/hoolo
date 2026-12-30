@@ -40,17 +40,36 @@ export const toolName = (name: string) => {
   return key in tr ? t(key as MessageKey) : name.replaceAll('_', ' ')
 }
 
+const locale = () => (currentLanguage() === 'tr' ? 'tr-TR' : 'en-GB')
+
+/** Building an Intl formatter is slow, using it is not. */
+const reuse = <Options, Formatter>(build: (locale: string, options?: Options) => Formatter) => {
+  const built = new Map<string, Formatter>()
+  return (options?: Options) => {
+    const key = `${locale()}${JSON.stringify(options)}`
+    const formatter = built.get(key) ?? build(locale(), options)
+    built.set(key, formatter)
+    return formatter
+  }
+}
+
+const dateFormat = reuse(
+  (at, options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(at, options),
+)
+const numberFormat = reuse(
+  (at, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(at, options),
+)
+const languageNames = reuse((at) => new Intl.DisplayNames([at], { type: 'language' }))
+
 /** "en" becomes "İngilizce" or "English". */
 export const languageName = (code: string) => {
   try {
-    const name = new Intl.DisplayNames([currentLanguage()], { type: 'language' }).of(code) ?? code
+    const name = languageNames().of(code) ?? code
     return name.charAt(0).toLocaleUpperCase(currentLanguage()) + name.slice(1)
   } catch {
     return code
   }
 }
-
-const locale = () => (currentLanguage() === 'tr' ? 'tr-TR' : 'en-GB')
 
 /** SQLite writes UTC without a marker; everything else is ISO. */
 export const parseDate = (value: string) =>
@@ -59,17 +78,14 @@ export const parseDate = (value: string) =>
   )
 
 export const formatTime = (value: string | Date) =>
-  new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(
+  dateFormat({ hour: '2-digit', minute: '2-digit' }).format(
     typeof value === 'string' ? parseDate(value) : value,
   )
 
 export const formatDate = (
   value: string | Date,
   options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' },
-) =>
-  new Intl.DateTimeFormat(locale(), options).format(
-    typeof value === 'string' ? parseDate(value) : value,
-  )
+) => dateFormat(options).format(typeof value === 'string' ? parseDate(value) : value)
 
 const startOfDay = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
@@ -91,7 +107,7 @@ export const formatDay = (value: string | Date) => {
 export const formatMoment = (value: string | Date) => `${formatDay(value)}, ${formatTime(value)}`
 
 export const formatNumber = (value: number, options?: Intl.NumberFormatOptions) =>
-  new Intl.NumberFormat(locale(), options).format(value)
+  numberFormat(options).format(value)
 
 /** 68 becomes "%68" in Turkish and "68%" in English. */
 export const formatPercent = (value: number, digits = 0) =>

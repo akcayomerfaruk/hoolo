@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { fold } from '../../core/fold'
 import { navigate, routeStore } from '../../core/route'
@@ -201,7 +201,7 @@ function NoteEditor({
 }
 
 export function NotesPage() {
-  const { notes, loaded } = noteStore.use((state) => state)
+  const { notes, loaded } = noteStore.useFields('notes', 'loaded')
   const asked = Number(routeStore.use((route) => route.section)) || null
   const [recording, setRecording] = useState(false)
   const busy = recordingStore.use((state) => state.phase !== 'idle' || state.current !== null)
@@ -219,9 +219,8 @@ export function NotesPage() {
   }, [asked])
 
   const wanted = fold(query.trim())
-  const visible = notes.filter(
-    (note) => note.kind === tab && fold(`${note.title} ${note.content}`).includes(wanted),
-  )
+  const texts = useMemo(() => notes.map((note) => fold(`${note.title} ${note.content}`)), [notes])
+  const visible = notes.filter((note, at) => note.kind === tab && texts[at].includes(wanted))
   const sorted = [...visible].sort((a, b) => Number(b.pinned) - Number(a.pinned))
   const editing = notes.find((note) => note.id === editingId)
 

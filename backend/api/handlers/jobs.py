@@ -8,7 +8,6 @@ from typing import Annotated, Any, Literal
 from pydantic import ConfigDict, Field
 
 from actions.scheduled_tasks import cancel_scheduled_task, update_scheduled_task
-from api.connection import manager
 from api.protocol import Context, Identifier, Payload, Request, RequestError, Router
 from core.bus import bus
 from core.desktop_capabilities import desktop_capability
@@ -117,26 +116,19 @@ async def respond_to_alarm(_context: Context, data: AlarmResponse) -> None:
     )
 
 
-@clock_router.on("clock_alarms.list")
+@clock_router.on("clock_alarms.list", slow=True)
 async def list_clock_alarms(context: Context, data: Request) -> None:
-    # Reading the Clock app drives its window. A stalled read must never delay
-    # chat or other requests, so it runs beside the dispatcher.
-    manager.spawn(_send_clock_alarms(context))
-
-
-async def _send_clock_alarms(context: Context) -> None:
+    """Reading the Clock app drives its window and may stall."""
     try:
         result = await asyncio.wait_for(
             desktop_capability.list_clock_alarms(),
             timeout=CLOCK_TIMEOUT_SECONDS,
         )
-    except TimeoutError:
-        await context.reply("clock_alarms.error", message=msg("clock.timeout"))
-        return
-    if result.get("ok"):
-        await context.reply("clock_alarms.list.result", alarms=result.get("alarms", []))
-    else:
-        await context.reply("clock_alarms.error", message=result.get("message") or msg("clock.failed"))
+    except TimeoutError as exc:
+        raise RequestError(msg("clock.timeout")) from exc
+    if not result.get("ok"):
+        raise RequestError(result.get("message") or msg("clock.failed"))
+    await context.reply("clock_alarms.list.result", alarms=result.get("alarms", []))
 
 
 router = Router().include(jobs_router, alarms_router, clock_router)

@@ -74,36 +74,35 @@ def set_volume(level: int | None = None, *, muted: bool | None = None, change: i
     return {"level": round(endpoint.GetMasterVolumeLevelScalar() * 100), "muted": bool(endpoint.GetMute())}
 
 
-def get_brightness() -> int:
-    output = run_powershell(
-        "(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness"
-        " | Select-Object -First 1).CurrentBrightness"
-    )
-    if not output.isdigit():
-        raise DesktopError(
-            localized(
-                "Bu ekranın parlaklığı yazılımla ayarlanamıyor. Ekranın kendi düğmelerini kullan.",
-                "The brightness of this screen cannot be changed by software. Use the buttons on the screen.",
-            )
-        )
-    return int(output)
-
-
-def set_brightness(level: int) -> int:
+def _built_in_screen(wmi_class: str) -> Any:
     """Only built-in laptop screens expose their brightness to Windows."""
-    safe = max(5, min(100, int(level)))
+    import comtypes
+    import comtypes.client
+
+    comtypes.CoInitialize()
     try:
-        run_powershell(
-            "$m=Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods;"
-            f"$m|Invoke-CimMethod -MethodName WmiSetBrightness -Arguments @{{Timeout=1;Brightness={safe}}}|Out-Null"
-        )
-    except DesktopError as exc:
+        service = comtypes.client.CoGetObject("winmgmts:root/WMI", dynamic=True)
+        return next(iter(service.InstancesOf(wmi_class)))
+    except (comtypes.COMError, OSError, StopIteration) as exc:
         raise DesktopError(
             localized(
                 "Bu ekranın parlaklığı yazılımla ayarlanamıyor. Ekranın kendi düğmelerini kullan.",
                 "The brightness of this screen cannot be changed by software. Use the buttons on the screen.",
             )
         ) from exc
+
+
+def get_brightness() -> int:
+    return int(_built_in_screen("WmiMonitorBrightness").Properties_("CurrentBrightness").Value)
+
+
+def set_brightness(level: int) -> int:
+    safe = max(5, min(100, int(level)))
+    screen = _built_in_screen("WmiMonitorBrightnessMethods")
+    arguments = screen.Methods_("WmiSetBrightness").InParameters.SpawnInstance_()
+    arguments.Properties_("Timeout").Value = 1
+    arguments.Properties_("Brightness").Value = safe
+    screen.ExecMethod_("WmiSetBrightness", arguments)
     return safe
 
 

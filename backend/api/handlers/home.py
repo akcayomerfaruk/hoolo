@@ -11,7 +11,6 @@ from pydantic import Field
 
 from actions.google_calendar import CALENDAR, upcoming_events
 from actions.weather import WeatherUnavailable, fetch_weather, overview
-from api.connection import manager
 from api.protocol import Context, Request, RequestError, Router
 from config.settings import Settings
 from core.google_auth import GoogleUnavailable, build_service
@@ -57,49 +56,39 @@ class _WeatherMemory:
 weather_memory = _WeatherMemory()
 
 
-@router.on("home.weather")
+@router.on("home.weather", slow=True)
 async def weather(context: Context, data: WeatherRequest) -> None:
-    manager.spawn(_send_weather(context, data.again))
-
-
-async def _send_weather(context: Context, again: bool) -> None:
     settings = Settings.load()
     if not settings.default_location:
         await context.reply("home.weather.result", place="", weather=None)
         return
     try:
-        found = await weather_memory.get(settings.default_location, settings.default_coordinates, again=again)
+        found = await weather_memory.get(settings.default_location, settings.default_coordinates, again=data.again)
     except WeatherUnavailable as exc:
-        await context.reply("home.error", message=str(exc))
-        return
+        raise RequestError(str(exc)) from exc
     await context.reply("home.weather.result", place=settings.default_location, weather=found)
 
 
-@router.on("home.events")
+@router.on("home.events", slow=True)
 async def events(context: Context, data: Request) -> None:
-    manager.spawn(_send_events(context))
-
-
-async def _send_events(context: Context) -> None:
     try:
         found = await asyncio.to_thread(
             lambda: upcoming_events(build_service(CALENDAR, Settings.load().google_calendar_creds))
         )
     except GoogleUnavailable as exc:
-        await context.reply("home.error", message=str(exc))
-    except Exception:
+        raise RequestError(str(exc)) from exc
+    except Exception as exc:
         logger.exception("Takvim okunamadı.")
-        await context.reply("home.error", message=text("Takvim okunamadı.", "The calendar could not be read."))
-    else:
-        await context.reply("home.events.result", events=found)
+        raise RequestError(text("Takvim okunamadı.", "The calendar could not be read.")) from exc
+    await context.reply("home.events.result", events=found)
 
 
-@router.on("media.playing")
+@router.on("media.playing", slow=True)
 async def playing(context: Context, data: PlayingRequest) -> None:
     await context.reply("media.playing.result", track=await media.now_playing(Settings.load().private_apps, data.known))
 
 
-@router.on("media.control")
+@router.on("media.control", slow=True)
 async def control(context: Context, data: PlayerCommand) -> None:
     try:
         await media.control(data.action)

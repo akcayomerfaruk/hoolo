@@ -126,7 +126,7 @@ function RunRow({ run }: { run: AutomationRun }) {
 }
 
 export function AutomationsPage() {
-  const { automations, runs, loaded } = automationStore.use((state) => state)
+  const { automations, runs, loaded } = automationStore.useFields('automations', 'runs', 'loaded')
   const desktop = settingsStore.use((state) => state.desktop)
   const [editing, setEditing] = useState<{ draft: AutomationDraft; id?: string } | null>(null)
   const [deleting, setDeleting] = useState<Automation | null>(null)

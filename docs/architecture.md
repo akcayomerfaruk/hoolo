@@ -43,7 +43,7 @@ Electron (frontend/electron)
 
 ## Requests and answers
 
-Every message has the form `{type, payload}`. The interface sends a `request_id`; the answer carries the same number and a type that ends with `.result` or `.error`. Request fields are checked with pydantic and unknown fields are rejected. The first message must be `auth`, and only the app's own page can connect.
+Every message has the form `{type, payload}`. The interface sends a `request_id`; the answer carries the same number and a type that ends with `.result` or `.error`. Request fields are checked with pydantic and unknown fields are rejected. The requests of a window are handled in the order they were sent. A route that may take long is registered with `slow=True` and runs beside the others, so it never holds up the chat. The first message must be `auth`, and only the app's own page can connect.
 
 ## Safety rules
 

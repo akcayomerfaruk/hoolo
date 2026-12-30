@@ -148,7 +148,12 @@ export function PetWindow() {
   const [question, setQuestion] = useState<Word | null>(null)
   /** Only what happened since the panel was opened is shown. */
   const [firstShown, setFirstShown] = useState(Number.POSITIVE_INFINITY)
-  const { messages, agentState, attachments, dictation } = chatStore.use((state) => state)
+  const { messages, agentState, attachments, dictation } = chatStore.useFields(
+    'messages',
+    'agentState',
+    'attachments',
+    'dictation',
+  )
   const approval = toolStore.use((state) => state.approval)
   const control = controlStore.use((state) => state.control)
   const focus = focusStore.use((state) => state.focus)

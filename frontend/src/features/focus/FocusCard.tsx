@@ -11,7 +11,7 @@ const LENGTHS = { short: [15, 3], usual: [25, 5], long: [50, 10] } as const
 type Length = keyof typeof LENGTHS
 
 function Running() {
-  const { focus, held } = focusStore.use((state) => state)
+  const { focus, held } = focusStore.useFields('focus', 'held')
   const left = useRemaining(focus)
   const whole = (focus.phase === 'break' ? focus.break_minutes : focus.minutes) * 60
   const done = Math.min(100, Math.max(0, 100 - (left / whole) * 100))

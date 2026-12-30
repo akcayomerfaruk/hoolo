@@ -10,7 +10,6 @@ from fastapi import WebSocket
 from pydantic import Field
 
 import actions as tool_registry
-from api.connection import manager
 from api.protocol import Context, Identifier, Payload, Request, RequestError, Router
 from api.runtime import state
 from config.settings import Settings
@@ -110,7 +109,7 @@ class LiveSessions:
 live_sessions = LiveSessions()
 
 
-@router.on("live.session.token", error_type="live.session.error", correlate=("request_id", "model"))
+@router.on("live.session.token", error_type="live.session.error", correlate=("request_id", "model"), slow=True)
 async def create_token(context: Context, data: TokenRequest) -> None:
     try:
         provisioned = await asyncio.to_thread(create_ephemeral_live_session, Settings.load(), data.model)
@@ -156,15 +155,13 @@ async def append_transcript(context: Context, data: Transcript) -> None:
     "live.tool.execute",
     error_type="live.tool.error",
     correlate=("request_id", "live_session_id", "call_id"),
+    slow=True,
 )
 async def execute_tool(context: Context, data: ToolRequest) -> None:
     if tool_registry.get_tool(data.name) is None:
         raise RequestError(msg("live.unknown_tool"))
     live_sessions.track(context.websocket, data.live_session_id)
-    manager.spawn(_run_tool(context, data, state.active_session_id))
-
-
-async def _run_tool(context: Context, data: ToolRequest, session_id: int | None) -> None:
+    session_id = state.active_session_id
     gateway = live_sessions.gateway(data.live_session_id, data.turn_id, data.user_text)
     call = ToolCall(id=data.call_id, name=data.name, args=data.args)
     if session_id is not None:
@@ -188,10 +185,7 @@ async def _run_tool(context: Context, data: ToolRequest, session_id: int | None)
             result,
             [{"tool_call_id": call.id, "name": call.name, "kind": "result"}],
         )
-    try:
-        await context.reply("live.tool.result", name=call.name, result=with_guidance(call.name, call.args, result))
-    except Exception:  # noqa: BLE001 - the renderer may have closed during a slow tool
-        logger.warning("Canlı araç sonucu arayüze iletilemedi: %s", call.name)
+    await context.reply("live.tool.result", name=call.name, result=with_guidance(call.name, call.args, result))
 
 
 def with_guidance(name: str, args: dict[str, Any], result: str) -> str:

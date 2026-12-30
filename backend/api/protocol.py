@@ -3,6 +3,10 @@
 Every request type is registered with a model that describes its payload. Handlers
 receive validated data, answer through ``Context.reply`` and raise ``RequestError``
 for expected failures. An unexpected exception only fails its own request.
+
+The requests of one window are handled in the order they were sent. A route that can
+take long and changes nothing the next request depends on is registered with
+``slow=True`` and runs beside the others.
 """
 
 from __future__ import annotations
@@ -67,6 +71,7 @@ class Route:
     handler: Handler
     error_type: str
     correlate: tuple[str, ...]
+    slow: bool
 
 
 class Router:
@@ -82,6 +87,7 @@ class Router:
         *,
         error_type: str | None = None,
         correlate: tuple[str, ...] = ("request_id",),
+        slow: bool = False,
     ) -> Callable[[Callable[[Context, PayloadT], Awaitable[None]]], Callable[[Context, PayloadT], Awaitable[None]]]:
         def register(
             handler: Callable[[Context, PayloadT], Awaitable[None]],
@@ -95,6 +101,7 @@ class Router:
                 handler=handler,
                 error_type=error_type or self._error_type,
                 correlate=correlate,
+                slow=slow,
             )
             return handler
 
@@ -131,16 +138,24 @@ class Router:
             await _fail(websocket, route, correlation, msg("request.invalid"))
             return
 
-        try:
-            await route.handler(Context(websocket, correlation), data)
-        except (RequestError, ValueError) as exc:
-            await _fail(websocket, route, correlation, str(exc))
-        except OSError as exc:
-            logger.warning("%s failed: %s", message_type, exc)
-            await _fail(websocket, route, correlation, str(exc) or msg("request.failed"))
-        except Exception:
-            logger.exception("Unexpected failure while handling %s", message_type)
-            await _fail(websocket, route, correlation, msg("request.failed"))
+        answer = _answer(route, Context(websocket, correlation), data)
+        if route.slow:
+            manager.spawn(answer)
+        else:
+            await answer
+
+
+async def _answer(route: Route, context: Context, data: Payload) -> None:
+    try:
+        await route.handler(context, data)
+    except (RequestError, ValueError) as exc:
+        await _fail(context.websocket, route, context.correlation, str(exc))
+    except OSError as exc:
+        logger.warning("%s failed: %s", route.message_type, exc)
+        await _fail(context.websocket, route, context.correlation, str(exc) or msg("request.failed"))
+    except Exception:
+        logger.exception("Unexpected failure while handling %s", route.message_type)
+        await _fail(context.websocket, route, context.correlation, msg("request.failed"))
 
 
 def _resolve_model(handler: Callable[..., Any], annotation: Any) -> type[Payload]:

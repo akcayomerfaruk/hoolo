@@ -90,7 +90,7 @@ def _find(recording_id: str) -> Recording:
 async def sound(context: Context, data: RecordingSound) -> None:
     recording = _find(data.recording_id)
     try:
-        taken = recording.add(base64.b64decode(data.sound, validate=True))
+        taken = await recording.add(base64.b64decode(data.sound, validate=True))
     except (binascii.Error, ValueError) as exc:
         raise RequestError(msg("request.invalid")) from exc
     if not taken:

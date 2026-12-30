@@ -18,7 +18,7 @@ const IDEAS: Array<[IconName, MessageKey]> = [
 
 /** A small window over everything else: ask, read, press Escape. */
 export function QuickWindow() {
-  const { messages, agentState } = chatStore.use((state) => state)
+  const { messages, agentState } = chatStore.useFields('messages', 'agentState')
   const online = client.status.use((state) => state.value === 'online')
   const [text, setText] = useState('')
   /** Only what happened since the window was opened is shown. */

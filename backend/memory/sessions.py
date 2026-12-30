@@ -194,69 +194,26 @@ def _session_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+# The first message is only read for a conversation that has no title yet.
+_SESSION_COLUMNS = """
+    SELECT s.id, s.started_at, s.ended_at, s.summary, s.provider_used, s.title,
+        (SELECT COUNT(*) FROM messages m WHERE m.session_id = s.id) AS actual_message_count,
+        CASE WHEN COALESCE(s.title, '') = '' THEN (
+            SELECT m.content FROM messages m WHERE m.session_id = s.id AND m.role = 'user' ORDER BY m.id LIMIT 1
+        ) END AS first_user_message
+    FROM sessions s
+"""
+
+
 def list_sessions(limit: int = 30) -> list[dict[str, Any]]:
-    """En yeni session'ları başlık ve güncel mesaj sayısıyla listeler."""
+    """The newest conversations with their title and number of messages."""
     safe_limit = max(1, min(int(limit), 100))
-    db = get_db()
-    cursor = db.execute(
-        """
-        SELECT
-            s.id,
-            s.started_at,
-            s.ended_at,
-            s.summary,
-            s.provider_used,
-            s.title,
-            (
-                SELECT COUNT(*)
-                FROM messages m
-                WHERE m.session_id = s.id
-            ) AS actual_message_count,
-            (
-                SELECT m.content
-                FROM messages m
-                WHERE m.session_id = s.id AND m.role = 'user'
-                ORDER BY m.id ASC
-                LIMIT 1
-            ) AS first_user_message
-        FROM sessions s
-        ORDER BY s.id DESC
-        LIMIT ?
-        """,
-        (safe_limit,),
-    )
-    return [_session_row_to_dict(row) for row in cursor.fetchall()]
+    rows = get_db().execute(f"{_SESSION_COLUMNS} ORDER BY s.id DESC LIMIT ?", (safe_limit,))
+    return [_session_row_to_dict(row) for row in rows]
 
 
 def get_session(session_id: int) -> dict[str, Any] | None:
-    """Tek session'ın metadata'sını getirir; bulunamazsa None döner."""
-    db = get_db()
-    row = db.execute(
-        """
-        SELECT
-            s.id,
-            s.started_at,
-            s.ended_at,
-            s.summary,
-            s.provider_used,
-            s.title,
-            (
-                SELECT COUNT(*)
-                FROM messages m
-                WHERE m.session_id = s.id
-            ) AS actual_message_count,
-            (
-                SELECT m.content
-                FROM messages m
-                WHERE m.session_id = s.id AND m.role = 'user'
-                ORDER BY m.id ASC
-                LIMIT 1
-            ) AS first_user_message
-        FROM sessions s
-        WHERE s.id = ?
-        """,
-        (session_id,),
-    ).fetchone()
+    row = get_db().execute(f"{_SESSION_COLUMNS} WHERE s.id = ?", (session_id,)).fetchone()
     return _session_row_to_dict(row) if row else None
 
 

@@ -301,7 +301,11 @@ function Clipboard() {
 }
 
 function Health() {
-  const { disk, performance, measuring } = computerStore.use((state) => state)
+  const { disk, performance, measuring } = computerStore.useFields(
+    'disk',
+    'performance',
+    'measuring',
+  )
   const largest = disk?.folders[0]?.size ?? 1
   return (
     <div className="card-grid">

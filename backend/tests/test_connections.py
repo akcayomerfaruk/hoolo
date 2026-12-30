@@ -9,15 +9,18 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from api.handlers import settings as handlers
+from api.protocol import RequestError
 from config.settings import Settings
 from core.google_auth import GoogleUnavailable, _ask_for_consent
 
 
 def test_google_errors_reach_the_user() -> None:
     context: Any = AsyncMock()
-    with patch.object(handlers, "build_service", side_effect=GoogleUnavailable("dosya yok")):
-        asyncio.run(handlers._connect_google(context, "calendar"))
-    context.reply.assert_awaited_once_with("connections.error", message="dosya yok")
+    with (
+        patch.object(handlers, "build_service", side_effect=GoogleUnavailable("dosya yok")),
+        pytest.raises(RequestError, match="dosya yok"),
+    ):
+        asyncio.run(handlers.start_google(context, handlers.GoogleService(request_id="r", service="calendar")))
 
 
 def test_removing_a_connection_deletes_the_token(tmp_path: Path) -> None:
